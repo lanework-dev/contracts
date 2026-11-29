@@ -51,6 +51,7 @@ export type ControlToolName =
   | "run_retry"
   | "run_cancel"
   | "run_review"
+  | "run_adopt"
   | "run_finish";
 
 /** The wire action each tool sends, as the CLI's first argument names it. */
@@ -82,6 +83,7 @@ export type ControlToolAction =
   | "retry"
   | "cancel"
   | "review"
+  | "adopt"
   | "finish";
 
 /** One lanework-control tool: the MCP contract plus where it goes. */
@@ -117,6 +119,7 @@ export const CONTROL_TOOL_LIMITS = {
   MESSAGES_PER_HOUR: 20,
   LOOP_MINUTES_MIN: 5,
   LOOP_MINUTES_MAX: 1440,
+  ADOPT_NOTE_MAX: 500,
 } as const;
 
 const L = CONTROL_TOOL_LIMITS;
@@ -531,7 +534,7 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
       action: "list",
       role: "lead",
       description:
-        "The run, every task with its status and latest result, and the agent/model ids run_delegate may name (run.choices).",
+        "The run, every task with its status and latest result, and the agent/model ids run_delegate may name (run.choices). quota holds one short line per choice: its account's usage windows and whether it is near its limit (90% or more); prefer a choice with room for heavy work. A task with limited true stopped on its usage limit; resumeAt is when it lifts.",
       readOnly: true,
       properties: {},
     },
@@ -644,9 +647,18 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
       action: "retry",
       role: "lead",
       description:
-        "Retry a stopped worker with corrected write scopes. Use it only when the extra files are really needed. Scopes beyond what the user approved wait for them, as with run_delegate.",
+        "Retry a stopped worker with corrected write scopes. Use it only when the extra files are really needed. Scopes beyond what the user approved wait for them, as with run_delegate. agent and model (optional, one of run_list's choices) move the task to another CLI or model, for one that hit its usage limit: a new worker continues in the same worktree, told what the old one left.",
       readOnly: false,
-      properties: { taskId: TASK_ID, text: WORKER_TEXT, files: SCOPES },
+      properties: {
+        taskId: TASK_ID,
+        text: WORKER_TEXT,
+        files: SCOPES,
+        agent: { type: "string", enum: AGENTS },
+        model: {
+          type: "string",
+          description: "A model id from run_list; provider/model for opencode",
+        },
+      },
       required: ["taskId", "text", "files"],
     },
     {
@@ -665,6 +677,23 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
       description: "Accept a completed task's result.",
       readOnly: false,
       properties: { taskId: TASK_ID },
+      required: ["taskId"],
+    },
+    {
+      name: "run_adopt",
+      action: "adopt",
+      role: "lead",
+      description:
+        "Mark a task done when you merged its work by hand: it ends accepted without merging its worktree, and counts as reviewed for run_finish. A live worker is stopped first.",
+      readOnly: false,
+      properties: {
+        taskId: TASK_ID,
+        note: {
+          type: "string",
+          maxLength: L.ADOPT_NOTE_MAX,
+          description: `How the work was merged, at most ${L.ADOPT_NOTE_MAX} characters`,
+        },
+      },
       required: ["taskId"],
     },
     {

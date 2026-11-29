@@ -58,6 +58,40 @@ describe("a conductor's sessions and the user", () => {
   });
 });
 
+describe("a run's recovery tools (BE-02)", () => {
+  test("run_adopt marks a task merged by hand, with an optional note", () => {
+    const adopt = tool("run_adopt");
+    expect(adopt?.action).toBe("adopt");
+    expect(adopt?.role).toBe("lead");
+    expect(adopt?.readOnly).toBe(false);
+    expect(adopt?.required).toEqual(["taskId"]);
+    expect(adopt?.properties.note?.maxLength).toBe(500);
+  });
+
+  test("run_adopt sits between run_review and run_finish", () => {
+    const names = CONTROL_TOOLS.map((entry) => entry.name);
+    const at = names.indexOf("run_adopt");
+    expect(names[at - 1]).toBe("run_review");
+    expect(names[at + 1]).toBe("run_finish");
+  });
+
+  test("run_retry may move a task to another agent and model", () => {
+    const retry = tool("run_retry");
+    expect(retry?.required).toEqual(["taskId", "text", "files"]);
+    expect(retry?.properties.agent?.enum).toEqual([
+      "claude",
+      "codex",
+      "opencode",
+    ]);
+    expect(retry?.properties.model?.type).toBe("string");
+  });
+
+  test("run_list tells of quota and of a worker stopped on its limit", () => {
+    expect(tool("run_list")?.description).toContain("quota");
+    expect(tool("run_list")?.description).toContain("resumeAt");
+  });
+});
+
 describe("a routine run's pace (FE-172)", () => {
   test("schedule_next takes minutes from 5 to 1440 and an optional reason", () => {
     const next = tool("schedule_next");
