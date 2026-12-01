@@ -58,6 +58,15 @@ describe("a conductor's sessions and the user", () => {
   });
 });
 
+describe("a conductor's roles (FE-179)", () => {
+  test("sessions_start takes an optional role name", () => {
+    const start = tool("sessions_start");
+    expect(start?.properties.role?.type).toBe("string");
+    expect(start?.properties.role?.maxLength).toBe(40);
+    expect(start?.required).toEqual(["title", "prompt"]);
+  });
+});
+
 describe("a run's recovery tools (BE-02)", () => {
   test("run_adopt marks a task merged by hand, with an optional note", () => {
     const adopt = tool("run_adopt");

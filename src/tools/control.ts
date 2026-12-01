@@ -111,6 +111,7 @@ export const CONTROL_TOOL_LIMITS = {
   READ_CHARS_DEFAULT: 1500,
   MEMORY_NOTES_MAX: 8000,
   LEAD_NAME_MAX: 60,
+  ROLE_NAME_MAX: 40,
   LEAD_INSTRUCTIONS_MAX: 20_000,
   LEAD_CONTEXT_FILES_MAX: 20,
   THREAD_READ_LIMIT_MAX: 20,
@@ -217,7 +218,7 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
       action: "sessions.start",
       role: "conductor",
       description:
-        "Start a separate session in this project's checkout and submit the prompt as its first turn. It runs on your permission mode, under the title, and is yours: the user sees it read-only and reaches it through you, unless userAccess lets them work in it too. agent defaults to yours; model and effort to yours on your agent, else that agent's default (OpenCode's model is provider/model). Unless notifyOnComplete is false, Lanework tells you once its turn ends: review it then and report to the user. Returns as soon as it started, with its sessionId. At most 4 of your sessions may work at once.",
+        "Start a separate session in this project's checkout and submit the prompt as its first turn. It runs on your permission mode, under the title, and is yours: the user sees it read-only and reaches it through you, unless userAccess lets them work in it too. agent defaults to yours; model and effort to yours on your agent, else that agent's default (OpenCode's model is provider/model). Unless notifyOnComplete is false, Lanework tells you once its turn ends: review it then and report to the user. Returns as soon as it started, with its sessionId. A role (one of your conductor's roles, listed in your rules) sets agent, model and effort and prepends the role's instructions; a session with a role cannot change its model. At most 4 of your sessions may work at once.",
       readOnly: false,
       properties: {
         title: {
@@ -227,6 +228,12 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
         prompt: {
           type: "string",
           description: `Self-contained instructions, at most ${L.PROMPT_MAX} characters`,
+        },
+        role: {
+          type: "string",
+          maxLength: L.ROLE_NAME_MAX,
+          description:
+            "One of your conductor's roles, by name: it fixes agent, model and effort",
         },
         agent: {
           type: "string",
