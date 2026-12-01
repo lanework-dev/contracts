@@ -67,6 +67,23 @@ describe("a conductor's roles (FE-179)", () => {
   });
 });
 
+describe("a conductor's chains (FE-180)", () => {
+  test("chain_start takes steps, an optional loop and a check", () => {
+    const start = tool("chain_start");
+    expect(start?.action).toBe("chain.start");
+    expect(start?.role).toBe("conductor");
+    expect(start?.required).toEqual(["title", "steps"]);
+    expect(start?.properties.steps?.type).toBe("object[]");
+    expect(start?.properties.check?.maxLength).toBe(500);
+  });
+
+  test("chain_get, chain_continue and chain_stop take a chainId", () => {
+    for (const name of ["chain_get", "chain_continue", "chain_stop"])
+      expect(tool(name)?.required).toEqual(["chainId"]);
+    expect(tool("chain_get")?.readOnly).toBe(true);
+  });
+});
+
 describe("a run's recovery tools (BE-02)", () => {
   test("run_adopt marks a task merged by hand, with an optional note", () => {
     const adopt = tool("run_adopt");

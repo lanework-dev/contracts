@@ -30,6 +30,10 @@ export type ControlToolName =
   | "sessions_send"
   | "sessions_access"
   | "sessions_answer"
+  | "chain_start"
+  | "chain_get"
+  | "chain_continue"
+  | "chain_stop"
   | "memory_read"
   | "memory_append"
   | "memory_write"
@@ -62,6 +66,10 @@ export type ControlToolAction =
   | "sessions.send"
   | "sessions.access"
   | "sessions.answer"
+  | "chain.start"
+  | "chain.get"
+  | "chain.continue"
+  | "chain.stop"
   | "memory.read"
   | "memory.append"
   | "memory.write"
@@ -112,6 +120,9 @@ export const CONTROL_TOOL_LIMITS = {
   MEMORY_NOTES_MAX: 8000,
   LEAD_NAME_MAX: 60,
   ROLE_NAME_MAX: 40,
+  CHAIN_STEPS_MAX: 8,
+  CHAIN_ROUNDS_MAX: 3,
+  CHAIN_CHECK_MAX: 500,
   LEAD_INSTRUCTIONS_MAX: 20_000,
   LEAD_CONTEXT_FILES_MAX: 20,
   THREAD_READ_LIMIT_MAX: 20,
@@ -346,6 +357,125 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
         },
       },
       required: ["sessionId", "requestId", "allow"],
+    },
+    {
+      name: "chain_start",
+      action: "chain.start",
+      role: "conductor",
+      description:
+        "Start a chain: steps Lanework runs one after another as your sessions, without waking you between them. A step names a role (or agent and model) and a prompt; {{previous}} in a prompt becomes the previous step's summary, {{round}} the round number, {{check}} the tail of the last check's output. With loop, steps from..to repeat until check (a shell command in this checkout) exits 0, at most maxRounds times. Lanework tells you once: when the chain passes, fails, hits its round cap, or a step waits (a paid role's step waits for your OK, given with chain_continue after the user agreed). The user approves a chain's check command before it first runs. Returns the chainId at once.",
+      readOnly: false,
+      properties: {
+        title: {
+          type: "string",
+          description: `A short title, at most ${L.AGENT_NAME_MAX} characters`,
+        },
+        steps: {
+          type: "object[]",
+          minItems: 1,
+          description: `The steps in order, at most ${L.CHAIN_STEPS_MAX}`,
+          properties: {
+            title: {
+              type: "string",
+              description: `The step's session title, at most ${L.AGENT_NAME_MAX} characters`,
+            },
+            prompt: {
+              type: "string",
+              description: `Self-contained instructions, at most ${L.PROMPT_MAX} characters; may use {{previous}}, {{round}}, {{check}}`,
+            },
+            role: {
+              type: "string",
+              maxLength: L.ROLE_NAME_MAX,
+              description:
+                "One of your roles; it fixes agent, model and effort",
+            },
+            agent: {
+              type: "string",
+              enum: AGENTS,
+              description: "The CLI it runs on, without a role",
+            },
+            model: {
+              type: "string",
+              description: "A model id, without a role",
+            },
+            effort: EFFORT,
+          },
+          required: ["title", "prompt"],
+        },
+        loop: {
+          type: "object",
+          description:
+            "Repeat steps from..to (0-based, inclusive) until check passes",
+          properties: {
+            from: {
+              type: "integer",
+              minimum: 0,
+              maximum: L.CHAIN_STEPS_MAX - 1,
+            },
+            to: { type: "integer", minimum: 0, maximum: L.CHAIN_STEPS_MAX - 1 },
+            maxRounds: {
+              type: "integer",
+              minimum: 1,
+              maximum: L.CHAIN_ROUNDS_MAX,
+              description: `Rounds before it stops; default and most ${L.CHAIN_ROUNDS_MAX}`,
+            },
+          },
+          required: ["from", "to"],
+        },
+        check: {
+          type: "string",
+          maxLength: L.CHAIN_CHECK_MAX,
+          description:
+            "A shell command run in this checkout after the loop's last step; exit 0 passes. Required with loop",
+        },
+        taskId: {
+          type: "string",
+          description: 'The board card it works on, e.g. "FE-98"',
+        },
+      },
+      required: ["title", "steps"],
+    },
+    {
+      name: "chain_get",
+      action: "chain.get",
+      role: "conductor",
+      description:
+        "One chain of yours: its status (running, waiting, passed, failed, capped, stopped), its round, each step's sessionId, status and short summary, and the last check's exit code and output tail.",
+      readOnly: true,
+      properties: {
+        chainId: { type: "string", description: "From chain_start" },
+      },
+      required: ["chainId"],
+    },
+    {
+      name: "chain_continue",
+      action: "chain.continue",
+      role: "conductor",
+      description:
+        "Let a waiting chain go on: run the paid step it waits on, or, with extraRounds, run more rounds after it hit its cap. Only with the user's OK.",
+      readOnly: false,
+      properties: {
+        chainId: { type: "string", description: "From chain_start" },
+        extraRounds: {
+          type: "integer",
+          minimum: 1,
+          maximum: L.CHAIN_ROUNDS_MAX,
+          description: "More rounds for a chain that hit its cap",
+        },
+      },
+      required: ["chainId"],
+    },
+    {
+      name: "chain_stop",
+      action: "chain.stop",
+      role: "conductor",
+      description:
+        "Stop a chain: its running step's session is stopped and no further step starts.",
+      readOnly: false,
+      properties: {
+        chainId: { type: "string", description: "From chain_start" },
+      },
+      required: ["chainId"],
     },
     {
       name: "memory_read",
