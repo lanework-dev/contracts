@@ -10,8 +10,10 @@ desktop app, its checkpoint hook, the Lanework API and their MCP servers.
   its input JSON Schema.
 - **Agent rules** (`src/tools/instructions.ts`): `BOARD_INSTRUCTIONS` and
   `BOARD_WORKER_INSTRUCTIONS`, the text both board MCP servers send on
-  `initialize`; `AGENT_NOTES`, the short pointer a project's AGENTS.md
-  carries instead of the rules.
+  `initialize`; `ROLE_WORKER_INSTRUCTIONS` and `ROLE_WORKER_TOOLS`, the text
+  and the four tools a session started on one card is served
+  (`X-Lanework-Role: worker`); `AGENT_NOTES`, the short pointer a project's
+  AGENTS.md carries instead of the rules.
 
 It has no runtime dependencies.
 

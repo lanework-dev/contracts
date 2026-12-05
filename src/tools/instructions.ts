@@ -10,6 +10,8 @@
 // ⚠️ Constants only, never built per request: they head the model's context,
 // and text that changed per call would break the client's prompt cache.
 
+import type { BoardToolName } from "./board";
+
 const INTRO =
   "lanework is a Kanban board for AI-driven development. A card is a " +
   "review checklist: decisions to approve, then verify steps to prove. ";
@@ -166,3 +168,38 @@ export const BOARD_WORKER_INSTRUCTIONS =
   CHECKPOINT_FLOW +
   HAND_OFF +
   RUN_STREAMS.trimEnd();
+
+/**
+ * The tools a session STARTED on one card is served (BE-35/D3 on the cloud):
+ * a connection that says `X-Lanework-Role: worker`, i.e. a session a
+ * conductor or the Assistant started and handed the card and its board_id.
+ * Unlike the worker toolset it has no board to find, so no `list_boards`.
+ */
+export const ROLE_WORKER_TOOLS = [
+  "get_review",
+  "checkpoint",
+  "toggle_item",
+  "set_status",
+] as const satisfies readonly BoardToolName[];
+
+/**
+ * The `initialize` instructions for `ROLE_WORKER_TOOLS`. It names only those
+ * four tools: a sentence about a tool the session lacks costs tokens every
+ * turn and invites a call that cannot succeed.
+ *
+ * ⚠️ Under ~400 tokens (BE-35/V1): it rides in every model call of every
+ * worker session. Measure it again after any edit.
+ */
+export const ROLE_WORKER_INSTRUCTIONS =
+  "lanework is a Kanban board; you are working one card on it, with the " +
+  "board_id and card you were given when this session started. Call " +
+  "get_review first. A card still in todo with decisions unticked is not " +
+  "yours to start: stop and say it needs review. A card sent back carries " +
+  "changesRequested.reason: read it first. A checkpoint means resume: " +
+  "re-run every check it claims passed, then continue from nextStep. " +
+  "Tick boxes with toggle_item only for what you verified yourself; a " +
+  "verify tick sends evidence (the command and whether it passed). Call " +
+  "checkpoint after each item you finish and before you stop. Verified " +
+  "work goes to the review-role lane via set_status, never to done: only " +
+  "a human moves it there. When set_status returns retro, propose at most " +
+  "3 lessons and ask before writing any.";
