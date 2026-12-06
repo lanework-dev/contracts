@@ -20,8 +20,15 @@ import type { ToolContract, ToolParam } from "./schema";
  * - `any`: any conversation the app started.
  * - `routine`: only a routine run (fuongz/lanework FE-172): the tools
  *   that set when its routine runs next.
+ * - `assistant`: only the project Assistant (fuongz/lanework-public BE-21):
+ *   the tools that stop, reset and edit the project's conductors.
  */
-export type ControlToolRole = "conductor" | "lead" | "any" | "routine";
+export type ControlToolRole =
+  | "conductor"
+  | "lead"
+  | "any"
+  | "routine"
+  | "assistant";
 
 export type ControlToolName =
   | "sessions_start"
@@ -38,6 +45,9 @@ export type ControlToolName =
   | "memory_append"
   | "memory_write"
   | "conductors_create"
+  | "conductors_stop"
+  | "conductors_reset"
+  | "conductors_update"
   | "models_list"
   | "thread_read"
   | "conversations_list"
@@ -74,6 +84,9 @@ export type ControlToolAction =
   | "memory.append"
   | "memory.write"
   | "conductors.create"
+  | "conductors.stop"
+  | "conductors.reset"
+  | "conductors.update"
   | "models.list"
   | "thread.read"
   | "conversations.list"
@@ -667,6 +680,84 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
       required: ["name"],
     },
     {
+      name: "conductors_stop",
+      action: "conductors.stop",
+      role: "assistant",
+      description:
+        "Stop a conductor of this project, as the rail's Stop does: its running turns, the sessions it started and its runs end. Conversations and memory stay, and its next message starts it again. With session, stop only that one session it started. Never the Assistant or the user's own conversations.",
+      readOnly: false,
+      properties: {
+        to: {
+          type: "string",
+          description:
+            "A conductor's id or a conductor conversation's id, from conversations_list",
+        },
+        session: {
+          type: "string",
+          description:
+            "Instead, one session that conductor started: stops only it",
+        },
+      },
+      required: ["to"],
+    },
+    {
+      name: "conductors_reset",
+      action: "conductors.reset",
+      role: "assistant",
+      description:
+        "Reset a conductor of this project: its old conversation moves under the conductor's Sessions and its process ends. A plain reset starts the next conversation with no handoff; wrapUp first asks the conductor for a handoff and starts the next conversation from it.",
+      readOnly: false,
+      properties: {
+        to: {
+          type: "string",
+          description:
+            "A conductor's id or a conductor conversation's id, from conversations_list",
+        },
+        wrapUp: {
+          type: "boolean",
+          description:
+            "First ask for a handoff, then start its next conversation from it",
+        },
+      },
+      required: ["to"],
+    },
+    {
+      name: "conductors_update",
+      action: "conductors.update",
+      role: "assistant",
+      description:
+        "Edit a conductor of this project; send only what changes. permission may only be lowered, and a connector only turned off (disableConnectors): raising either stays the user's. A repo conductor takes only disableConnectors.",
+      readOnly: false,
+      properties: {
+        id: { type: "string", description: "A conductor's id" },
+        name: {
+          type: "string",
+          description: `One line, at most ${L.LEAD_NAME_MAX} characters`,
+        },
+        icon: { type: "string", enum: LEAD_ICONS },
+        instructions: {
+          type: "string",
+          description: `Its instructions, markdown, at most ${L.LEAD_INSTRUCTIONS_MAX} characters`,
+        },
+        model: { type: "string", description: "A model id" },
+        effort: EFFORT,
+        contextFiles: {
+          type: "string[]",
+          description: `At most ${L.LEAD_CONTEXT_FILES_MAX} project-relative paths`,
+        },
+        permission: {
+          type: "string",
+          enum: PERMISSIONS,
+          description: "Only a lower level than its current one",
+        },
+        disableConnectors: {
+          type: "string[]",
+          description: "Connectors to turn off; never turns one on",
+        },
+      },
+      required: ["id"],
+    },
+    {
       name: "run_list",
       action: "list",
       role: "lead",
@@ -853,13 +944,16 @@ export function controlToolsFor(roles: {
   lead: boolean;
   /** A routine run (FE-172): optional, so older callers see none. */
   routine?: boolean;
+  /** The project Assistant (BE-21): optional, so older callers see none. */
+  assistant?: boolean;
 }): ControlToolContract[] {
   return CONTROL_TOOLS.filter(
     (tool) =>
       tool.role === "any" ||
       (tool.role === "conductor" && roles.conductor) ||
       (tool.role === "lead" && roles.lead) ||
-      (tool.role === "routine" && roles.routine === true),
+      (tool.role === "routine" && roles.routine === true) ||
+      (tool.role === "assistant" && roles.assistant === true),
   );
 }
 
