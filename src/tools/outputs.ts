@@ -107,8 +107,6 @@ const DETAIL_FIELDS: Record<string, Shape> = {
   favorite: bool,
   commentCount: num,
 };
-/** `CardDetail`, run plan included. */
-const CARD_DETAIL = obj({ ...DETAIL_FIELDS, dispatch: nullable(DISPATCH) });
 /** `get_review`'s card: its run plan sits beside it. */
 const CARD_DETAIL_NO_DISPATCH = obj(DETAIL_FIELDS);
 const CHECKPOINT_FIELDS: Record<string, Shape> = {
@@ -139,6 +137,13 @@ const CARD_REF_FIELDS: Record<string, Shape> = {
   taskId: nullable(str),
   title: str,
 };
+const CARD_ACK = obj({
+  ...CARD_REF_FIELDS,
+  columnKey: str,
+  revision: num,
+  done: num,
+  total: num,
+});
 
 /** `BoardToolOutputs`, tool by tool. */
 export const BOARD_TOOL_OUTPUT_SHAPES: Record<BoardToolName, Shape> = {
@@ -178,17 +183,11 @@ export const BOARD_TOOL_OUTPUT_SHAPES: Record<BoardToolName, Shape> = {
     ),
     dispatch: nullable(DISPATCH),
   }),
-  create_review: obj({ item: CARD_DETAIL }),
-  update_review: obj({ item: CARD_DETAIL }),
+  create_review: obj({ card: CARD_ACK }),
+  update_review: obj({ card: CARD_ACK }),
   toggle_item: obj({
     checklistItem: CHECKLIST_ITEM,
-    card: obj({
-      ...CARD_REF_FIELDS,
-      columnKey: str,
-      revision: num,
-      done: num,
-      total: num,
-    }),
+    card: CARD_ACK,
     ready: bool,
     open: optional(list(str)),
   }),
@@ -196,10 +195,10 @@ export const BOARD_TOOL_OUTPUT_SHAPES: Record<BoardToolName, Shape> = {
     ready: bool,
     next: optional(str),
     open: optional(list(str)),
-    item: CARD_DETAIL,
+    card: CARD_ACK,
   }),
   set_status: obj({
-    item: CARD_DETAIL,
+    card: CARD_ACK,
     retro: optional(obj({ signals: list(any), ask: str })),
   }),
   delete_review: obj({ archived: str, seq: nullable(num) }),

@@ -212,7 +212,7 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
     name: "create_review",
     title: "Create a card",
     description:
-      "Open a new card on a board. Setting `category` also mints the card's permanent task id (BE-07 and so on), so pass it unless you mean to leave the card unfiled. Split a card into `streams` only when it touches two or more independent write areas (e.g. db + mcp + desktop); a 1–2 file card has none. Shared files (types, schema, contracts) go in a W0 stream the others depend on. At most 4 streams can run in one wave, no two streams that run together may own the same path, and every stream needs at least one verify item tagged with its key (`checklist[].stream`). Untagged verify items are the lead's: gate, build, e2e. Isolation defaults to worktree.",
+      "Open a new card on a board. Setting `category` also mints the card's permanent task id (BE-07 and so on), so pass it unless you mean to leave the card unfiled. Split a card into `streams` only when it touches two or more independent write areas (e.g. db + mcp + desktop); a 1–2 file card has none. Shared files (types, schema, contracts) go in a W0 stream the others depend on. At most 4 streams can run in one wave, no two streams that run together may own the same path, and every stream needs at least one verify item tagged with its key (`checklist[].stream`). Untagged verify items are the lead's: gate, build, e2e. Isolation defaults to worktree. Answers with the card in one line (including its minted taskId), not the whole card: get_review has the rest.",
     readOnly: false,
     properties: {
       board_id: BOARD_ID,
@@ -267,7 +267,7 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
     name: "update_review",
     title: "Update a card",
     description:
-      "Patch a card's title, body, priority, tags, assignees, category or streams. Omitted fields are left alone; `tags`, `assignees` and `streams` replace what is there (`streams: []` clears the plan). Streams are checked against the card's checklist: each one needs a verify item tagged with its key — tag them in the same call with `checklist_streams`, or one at a time with toggle_item's `stream`. Use set_status to move a card between lanes. Split a card into `streams` only when it touches two or more independent write areas (e.g. db + mcp + desktop); a 1–2 file card has none. Shared files (types, schema, contracts) go in a W0 stream the others depend on. At most 4 streams can run in one wave, no two streams that run together may own the same path, and every stream needs at least one verify item tagged with its key (`checklist[].stream`). Untagged verify items are the lead's: gate, build, e2e. Isolation defaults to worktree.",
+      "Patch a card's title, body, priority, tags, assignees, category or streams. Omitted fields are left alone; `tags`, `assignees` and `streams` replace what is there (`streams: []` clears the plan). Streams are checked against the card's checklist: each one needs a verify item tagged with its key — tag them in the same call with `checklist_streams`, or one at a time with toggle_item's `stream`. Use set_status to move a card between lanes. Split a card into `streams` only when it touches two or more independent write areas (e.g. db + mcp + desktop); a 1–2 file card has none. Shared files (types, schema, contracts) go in a W0 stream the others depend on. At most 4 streams can run in one wave, no two streams that run together may own the same path, and every stream needs at least one verify item tagged with its key (`checklist[].stream`). Untagged verify items are the lead's: gate, build, e2e. Isolation defaults to worktree. Answers with the card in one line, not the whole card: get_review has the rest.",
     readOnly: false,
     properties: {
       board_id: BOARD_ID,
@@ -301,7 +301,7 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
     name: "set_status",
     title: "Set a card's lane",
     description:
-      "Move a card to another lane — the board's status columns. Use list_boards then list_reviews to see the lane keys this board has. Finished, verified work goes to the review lane, not done. Review and done refuse a card while a verify item you ticked lacks passing `evidence` (toggle_item). Moving into review may return `retro` signals: propose lessons and ask the user before writing any.",
+      "Move a card to another lane — the board's status columns. Use list_boards then list_reviews to see the lane keys this board has. Finished, verified work goes to the review lane, not done. Review and done refuse a card while a verify item you ticked lacks passing `evidence` (toggle_item). Moving into review may return `retro` signals: propose lessons and ask the user before writing any. Answers with the card in one line (plus `retro` if any), not the whole card: get_review has the rest.",
     readOnly: false,
     properties: {
       board_id: BOARD_ID,
@@ -365,7 +365,7 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
     name: "review_card",
     title: "Record the user's review of a card",
     description:
-      "Write the user's review of a card's checklist in one call: every box they answered, with the tick it should end with. ONLY with picks the user just made (in the option picker, or said plainly in chat) — never tick a decision on your own judgement. Ticking one option of a pick-ONE group unticks the others; boxes not named are left as they are. Free text the user typed (\"Other\") goes in `note`. Returns `ready: true` once every decision is settled; it does not move the card.",
+      "Write the user's review of a card's checklist in one call: every box they answered, with the tick it should end with. ONLY with picks the user just made (in the option picker, or said plainly in chat) — never tick a decision on your own judgement. Ticking one option of a pick-ONE group unticks the others; boxes not named are left as they are. Free text the user typed (\"Other\") goes in `note`. Returns `ready: true` once every decision is settled; it does not move the card. Answers with `ready`/`open`/`next` and the card in one line, not the whole card: get_review has the rest.",
     readOnly: false,
     properties: {
       board_id: BOARD_ID,
@@ -482,6 +482,18 @@ export interface CardRef {
   title: string;
 }
 
+/**
+ * A card in one line, as write tools acknowledge a change without echoing
+ * the whole card: `get_review` has the rest.
+ */
+export interface CardAck extends CardRef {
+  columnKey: string;
+  revision: number;
+  /** Checked boxes, and all of them. */
+  done: number;
+  total: number;
+}
+
 /** Something a reviewer may want to turn into a lesson (PD-01). */
 export type RetroSignal =
   | {
@@ -542,8 +554,8 @@ export interface BoardToolOutputs {
     checkpoint: LatestCheckpoint | null;
     dispatch: Dispatch | null;
   };
-  create_review: { item: CardDetail };
-  update_review: { item: CardDetail };
+  create_review: { card: CardAck };
+  update_review: { card: CardAck };
   /**
    * The box that changed and the card in one line, not the whole card: a
    * card's detail is 2–3k tokens, and an agent ticks one box after another.
@@ -551,13 +563,7 @@ export interface BoardToolOutputs {
    */
   toggle_item: {
     checklistItem: ChecklistItem;
-    card: CardRef & {
-      columnKey: string;
-      revision: number;
-      /** Checked boxes, and all of them. */
-      done: number;
-      total: number;
-    };
+    card: CardAck;
     ready: boolean;
     /** When not `ready`: box keys, or `group (D1/D2)` for an unsettled group. */
     open?: string[];
@@ -568,10 +574,10 @@ export interface BoardToolOutputs {
     next?: string;
     /** When not `ready`: box keys, or `group (D1/D2)` for an unsettled group. */
     open?: string[];
-    item: CardDetail;
+    card: CardAck;
   };
   set_status: {
-    item: CardDetail;
+    card: CardAck;
     /** Only on a move into a review lane, and only with signals. */
     retro?: { signals: RetroSignal[]; ask: string };
   };
