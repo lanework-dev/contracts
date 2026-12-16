@@ -1,0 +1,15 @@
+{
+  "question": "Which package manager should I use?",
+  "header": "Package manager",
+  "options": [
+    {
+      "label": "bun",
+      "description": "Fast, already in the repo"
+    },
+    {
+      "label": "npm",
+      "description": "The default"
+    }
+  ],
+  "multiSelect": false
+}

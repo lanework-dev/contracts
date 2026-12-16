@@ -1,0 +1,7 @@
+{
+  "protocol": 1,
+  "capabilities": ["core", "sessions.read"],
+  "desktopId": "AAECAwQFBgcICQoLDA0ODw",
+  "pairingOpen": true,
+  "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+}

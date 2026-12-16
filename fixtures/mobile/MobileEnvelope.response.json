@@ -1,0 +1,13 @@
+{
+  "type": "response",
+  "id": "req-1",
+  "ok": true,
+  "result": {
+    "engine": {
+      "state": "running",
+      "queued": 0,
+      "paused": false
+    },
+    "held": false
+  }
+}

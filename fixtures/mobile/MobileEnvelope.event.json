@@ -1,0 +1,10 @@
+{
+  "type": "event",
+  "event": "transcript",
+  "sub": "sub-1",
+  "seq": 19,
+  "data": {
+    "kind": "delta",
+    "text": " Reading the spec"
+  }
+}

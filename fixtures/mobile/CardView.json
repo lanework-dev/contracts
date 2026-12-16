@@ -1,0 +1,13 @@
+{
+  "id": "9d3c5f1e-2a4b-4c6d-8e0f-1a2b3c4d5e6f",
+  "taskId": "BE-05",
+  "title": "Mobile gateway protocol v1: frames, commands, pairing types",
+  "lane": "processing",
+  "category": "backend",
+  "priority": "high",
+  "progress": {
+    "done": 3,
+    "total": 12
+  },
+  "updatedAt": "2026-12-16T09:30:00.000Z"
+}

@@ -1,0 +1,31 @@
+{
+  "requestId": "toolu_01B",
+  "project": "lanework-public",
+  "conversation": "c8f2a4d0-1b3e-4c5d-8e7f-0a1b2c3d4e5f",
+  "tool": "Bash",
+  "preview": "git add src/mobile && git commit -m \"feat(mobile): add protocol v1\"",
+  "truncated": false,
+  "questions": null,
+  "askedAt": "2026-12-16T09:30:00.000Z",
+  "managed": false,
+  "gitAdd": [
+    {
+      "all": false,
+      "files": [
+        {
+          "path": "src/mobile/index.ts",
+          "state": "new",
+          "additions": 0,
+          "deletions": 0
+        },
+        {
+          "path": "src/index.ts",
+          "state": "modified",
+          "additions": 1,
+          "deletions": 0
+        }
+      ],
+      "more": 0
+    }
+  ]
+}

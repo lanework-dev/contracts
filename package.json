@@ -32,7 +32,8 @@
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check:size": "bun scripts/check-size.ts"
+    "check:size": "bun scripts/check-size.ts",
+    "export:schemas": "bun scripts/export-mobile-schemas.ts"
   },
   "homepage": "https://github.com/lanework-dev/contracts#readme",
   "bugs": {

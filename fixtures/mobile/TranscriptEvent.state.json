@@ -1,0 +1,8 @@
+{
+  "kind": "state",
+  "engine": {
+    "state": "idle",
+    "queued": 1,
+    "paused": true
+  }
+}

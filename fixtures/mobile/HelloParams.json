@@ -1,0 +1,10 @@
+{
+  "clientId": "0b8f1a7c-52de-4a31-8f6e-9d4c2a1b7e03",
+  "client": {
+    "app": "Lanework",
+    "build": "42",
+    "platform": "ios"
+  },
+  "protocol": 1,
+  "capabilities": ["core"]
+}

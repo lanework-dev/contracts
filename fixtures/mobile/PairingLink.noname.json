@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "host": "fd7a:115c:a1e0::1",
+  "port": 47610,
+  "codeId": "ZGVmZ2hpamtsbW5vcHFycw",
+  "secret": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "pin": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "desktopId": "AAECAwQFBgcICQoLDA0ODw"
+}

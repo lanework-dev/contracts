@@ -1,0 +1,13 @@
+{
+  "turns": [
+    {
+      "id": "turn-41",
+      "role": "user",
+      "text": "Run the tests and fix what fails.",
+      "truncated": false,
+      "tools": [],
+      "at": "2026-12-16T09:30:00.000Z"
+    }
+  ],
+  "earlier": true
+}

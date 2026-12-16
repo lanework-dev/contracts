@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": "req-2",
+  "ok": false,
+  "error": {
+    "code": "gone",
+    "message": "That request is no longer waiting.",
+    "retryable": false
+  }
+}

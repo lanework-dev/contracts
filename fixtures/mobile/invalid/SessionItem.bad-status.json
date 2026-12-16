@@ -1,0 +1,11 @@
+{
+  "conversation": "c1",
+  "project": "p",
+  "title": "t",
+  "agent": "claude",
+  "model": "m",
+  "status": "sleeping",
+  "updatedAt": "2026-12-16T09:30:00.000Z",
+  "managed": false,
+  "waitingCount": 0
+}

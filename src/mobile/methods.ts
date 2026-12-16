@@ -1,0 +1,409 @@
+// The v1 commands: each one's params, result, scope, capability and proof.
+//
+// Rules every row follows:
+//
+// - Every `params` holds `clientId`, a UUID the phone makes once per command.
+//   The desktop remembers the answer for 10 minutes per device and replays it
+//   on a retry (idempotency), so a dropped ack never sends a prompt twice. A
+//   read holds one too: one rule, no exceptions.
+// - `scope` is checked per call, with the project, which must be shared with
+//   the device (`gone` otherwise, the same as a project that does not exist).
+// - `capability` is what the desktop must have named. Without it the answer is
+//   `unsupported_capability`.
+// - `proof` says the frame carries a `CommandProof` (see ticket.ts). Only the
+//   commands that change something or answer a prompt carry one
+//   (`sessions.send`, `sessions.stop`, `permission.answer`). Reads lean on the
+//   ticket, which already proved the device.
+//   NOTE: a proof is a Secure Enclave signature, and signing every read would
+//   ask for Face ID on every poll.
+// - `params` carry no address, no path and no input: ids only, plus text for
+//   `sessions.send` and the answers of a question card.
+import { clientIdShape, epochIdShape, idShape } from "./base";
+import {
+  type BoardView,
+  boardViewShape,
+  type CardDetailView,
+  cardDetailViewShape,
+} from "./board";
+import type { Scope } from "./device";
+import { type NeedsItem, needsItemShape } from "./needs";
+import {
+  type PermissionAnswerRequest,
+  permissionAnswerRequestShape,
+} from "./permissions";
+import {
+  type Capability,
+  type Hello,
+  type HelloResult,
+  helloResultShape,
+  helloShape,
+  type PingResult,
+  pingResultShape,
+  subscriptionIdShape,
+} from "./protocol";
+import {
+  type EngineStateView,
+  engineStateViewShape,
+  type ProjectItem,
+  projectItemShape,
+  type SessionItem,
+  sessionItemShape,
+} from "./sessions";
+import {
+  alt,
+  bool,
+  int,
+  list,
+  lit,
+  nullable,
+  obj,
+  opt,
+  type Shape,
+  str,
+} from "./shape";
+import {
+  type SequencedEvent,
+  sequencedEventShape,
+  type TranscriptSnapshot,
+  type TurnView,
+  transcriptSnapshotShape,
+  turnViewShape,
+} from "./transcript";
+
+/** The params of every method that takes nothing but its idempotency key. */
+export interface KeyOnly {
+  clientId: string;
+}
+
+const keyOnlyShape: Shape<KeyOnly> = obj({ clientId: clientIdShape });
+
+/** The result of a method that answers nothing but that it worked. */
+export type EmptyResult = Record<string, never>;
+
+const emptyResultShape: Shape<EmptyResult> = obj({});
+
+export interface ProjectsListResult {
+  projects: ProjectItem[];
+}
+
+export interface SessionsListParams {
+  clientId: string;
+  project: string;
+  /** From the last page's `nextCursor`. */
+  cursor?: string;
+}
+
+export interface SessionsListResult {
+  items: SessionItem[];
+  nextCursor: string | null;
+}
+
+export interface SessionsSubscribeParams {
+  clientId: string;
+  project: string;
+  conversation: string;
+  /** The last `seq` the phone applied, in the same `epoch`. Absent: no cursor. */
+  after?: number;
+}
+
+/**
+ * Either the events after the cursor (`snapshot` null), or, when the desktop
+ * no longer holds them all or no cursor was given, `events` null and a
+ * snapshot to replace what the phone has. See the cursor rules in transcript.ts.
+ */
+export type SessionsSubscribeResult = {
+  subscription: string;
+  epoch: string;
+  seq: number;
+} & (
+  | { events: SequencedEvent[]; snapshot: null }
+  | { events: null; snapshot: TranscriptSnapshot }
+);
+
+export interface SessionsUnsubscribeParams {
+  clientId: string;
+  subscription: string;
+}
+
+export interface SessionsEarlierParams {
+  clientId: string;
+  project: string;
+  conversation: string;
+  /** The id of the oldest turn the phone holds. */
+  before: string;
+  limit: number;
+}
+
+export interface SessionsEarlierResult {
+  /** Older turns, oldest first, ending just before `before`. */
+  turns: TurnView[];
+  earlier: boolean;
+}
+
+export interface SessionsSendParams {
+  clientId: string;
+  project: string;
+  conversation: string;
+  text: string;
+}
+
+/**
+ * `held` is true when the device's "sending requires approval on the Mac"
+ * switch holds the prompt: it is not sent yet. The phone shows "waiting for
+ * approval on the Mac" and learns the outcome from the transcript.
+ */
+export interface SessionsSendResult {
+  engine: EngineStateView;
+  held: boolean;
+}
+
+export interface SessionsStopParams {
+  clientId: string;
+  project: string;
+  conversation: string;
+}
+
+export interface NeedsListResult {
+  items: NeedsItem[];
+}
+
+export interface AssistantOpenParams {
+  clientId: string;
+  project: string;
+}
+
+/** `gone` when the Assistant was never opened on the Mac: the phone cannot create it. */
+export interface AssistantOpenResult {
+  conversation: string;
+}
+
+export interface BoardViewParams {
+  clientId: string;
+  project: string;
+  /** A lane's key: only its cards. */
+  lane?: string;
+  cursor?: string;
+}
+
+export interface BoardCardParams {
+  clientId: string;
+  project: string;
+  card: string;
+}
+
+/** Each method's params and result. */
+export interface MobileMethodTypes {
+  hello: { params: Hello; result: HelloResult };
+  ping: { params: KeyOnly; result: PingResult };
+  "projects.list": { params: KeyOnly; result: ProjectsListResult };
+  "sessions.list": { params: SessionsListParams; result: SessionsListResult };
+  "sessions.subscribe": {
+    params: SessionsSubscribeParams;
+    result: SessionsSubscribeResult;
+  };
+  "sessions.unsubscribe": {
+    params: SessionsUnsubscribeParams;
+    result: EmptyResult;
+  };
+  "sessions.earlier": {
+    params: SessionsEarlierParams;
+    result: SessionsEarlierResult;
+  };
+  "sessions.send": { params: SessionsSendParams; result: SessionsSendResult };
+  "sessions.stop": { params: SessionsStopParams; result: EmptyResult };
+  "permission.answer": {
+    params: PermissionAnswerRequest;
+    result: EmptyResult;
+  };
+  "needs.list": { params: KeyOnly; result: NeedsListResult };
+  "assistant.open": {
+    params: AssistantOpenParams;
+    result: AssistantOpenResult;
+  };
+  "board.view": { params: BoardViewParams; result: BoardView };
+  "board.card": { params: BoardCardParams; result: CardDetailView };
+}
+
+export type MobileMethodName = keyof MobileMethodTypes;
+
+export interface MobileMethodSpec<P, R> {
+  /** The scope the device needs; null for `hello` and `ping`. */
+  scope: Scope | null;
+  capability: Capability;
+  /** The frame carries a `CommandProof`. */
+  proof: boolean;
+  params: Shape<P>;
+  result: Shape<R>;
+}
+
+const cursorShape = str(200, { min: 1 });
+
+export const MOBILE_METHODS: {
+  [M in MobileMethodName]: MobileMethodSpec<
+    MobileMethodTypes[M]["params"],
+    MobileMethodTypes[M]["result"]
+  >;
+} = {
+  hello: {
+    scope: null,
+    capability: "core",
+    proof: false,
+    params: helloShape,
+    result: helloResultShape,
+  },
+  ping: {
+    scope: null,
+    capability: "core",
+    proof: false,
+    params: keyOnlyShape,
+    result: pingResultShape,
+  },
+  "projects.list": {
+    scope: "sessions:read",
+    capability: "sessions.read",
+    proof: false,
+    params: keyOnlyShape,
+    result: obj({ projects: list(projectItemShape, 200) }),
+  },
+  "sessions.list": {
+    scope: "sessions:read",
+    capability: "sessions.read",
+    proof: false,
+    params: obj({
+      clientId: clientIdShape,
+      project: idShape,
+      cursor: opt(cursorShape),
+    }),
+    result: obj({
+      items: list(sessionItemShape, 100),
+      nextCursor: nullable(cursorShape),
+    }),
+  },
+  "sessions.subscribe": {
+    scope: "sessions:read",
+    capability: "sessions.read",
+    proof: false,
+    params: obj({
+      clientId: clientIdShape,
+      project: idShape,
+      conversation: idShape,
+      after: opt(int(0, Number.MAX_SAFE_INTEGER)),
+    }),
+    result: alt(
+      obj({
+        subscription: subscriptionIdShape,
+        epoch: epochIdShape,
+        seq: int(0, Number.MAX_SAFE_INTEGER),
+        events: list(sequencedEventShape, 1000),
+        snapshot: lit(null),
+      }),
+      obj({
+        subscription: subscriptionIdShape,
+        epoch: epochIdShape,
+        seq: int(0, Number.MAX_SAFE_INTEGER),
+        events: lit(null),
+        snapshot: transcriptSnapshotShape,
+      }),
+    ),
+  },
+  "sessions.unsubscribe": {
+    scope: "sessions:read",
+    capability: "sessions.read",
+    proof: false,
+    params: obj({ clientId: clientIdShape, subscription: subscriptionIdShape }),
+    result: emptyResultShape,
+  },
+  "sessions.earlier": {
+    scope: "sessions:read",
+    capability: "sessions.read",
+    proof: false,
+    params: obj({
+      clientId: clientIdShape,
+      project: idShape,
+      conversation: idShape,
+      before: idShape,
+      limit: int(1, 50),
+    }),
+    result: obj({
+      turns: list(turnViewShape, 50),
+      earlier: bool(),
+    }),
+  },
+  "sessions.send": {
+    scope: "sessions:write",
+    capability: "sessions.send",
+    proof: true,
+    params: obj({
+      clientId: clientIdShape,
+      project: idShape,
+      conversation: idShape,
+      // NOTE: 16,000 characters is at most 64,000 bytes of UTF-8, under the
+      // 64 KiB request cap with room for the rest of the frame.
+      text: str(16_000, { min: 1 }),
+    }),
+    result: obj({ engine: engineStateViewShape, held: bool() }),
+  },
+  "sessions.stop": {
+    scope: "sessions:write",
+    capability: "sessions.stop",
+    proof: true,
+    params: obj({
+      clientId: clientIdShape,
+      project: idShape,
+      conversation: idShape,
+    }),
+    result: emptyResultShape,
+  },
+  "permission.answer": {
+    scope: "permissions:answer",
+    capability: "permissions.answer",
+    proof: true,
+    params: permissionAnswerRequestShape,
+    result: emptyResultShape,
+  },
+  "needs.list": {
+    scope: "sessions:read",
+    capability: "needs",
+    proof: false,
+    params: keyOnlyShape,
+    result: obj({ items: list(needsItemShape, 200) }),
+  },
+  "assistant.open": {
+    scope: "assistant:chat",
+    capability: "assistant",
+    proof: false,
+    params: obj({ clientId: clientIdShape, project: idShape }),
+    result: obj({ conversation: idShape }),
+  },
+  "board.view": {
+    scope: "board:read",
+    capability: "board.read",
+    proof: false,
+    params: obj({
+      clientId: clientIdShape,
+      project: idShape,
+      lane: opt(str(80, { min: 1 })),
+      cursor: opt(cursorShape),
+    }),
+    result: boardViewShape,
+  },
+  "board.card": {
+    scope: "board:read",
+    capability: "board.read",
+    proof: false,
+    params: obj({
+      clientId: clientIdShape,
+      project: idShape,
+      card: idShape,
+    }),
+    result: cardDetailViewShape,
+  },
+};
+
+export const MOBILE_METHOD_NAMES = Object.keys(
+  MOBILE_METHODS,
+) as MobileMethodName[];
+
+export function isMobileMethod(name: string): name is MobileMethodName {
+  return Object.hasOwn(MOBILE_METHODS, name);
+}

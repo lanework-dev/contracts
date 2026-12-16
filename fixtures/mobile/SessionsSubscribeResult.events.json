@@ -1,0 +1,15 @@
+{
+  "subscription": "sub-1",
+  "epoch": "k3Jx9pQ2mVw",
+  "seq": 19,
+  "events": [
+    {
+      "seq": 19,
+      "event": {
+        "kind": "delta",
+        "text": " Reading the spec"
+      }
+    }
+  ],
+  "snapshot": null
+}

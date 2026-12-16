@@ -1,0 +1,33 @@
+{
+  "protocol": 1,
+  "epoch": "k3Jx9pQ2mVw",
+  "serverTime": "2026-12-16T09:30:00.000Z",
+  "desktop": {
+    "id": "AAECAwQFBgcICQoLDA0ODw",
+    "name": "Phương's MacBook Pro",
+    "version": "0.14.2"
+  },
+  "capabilities": ["core"],
+  "device": {
+    "id": "ZGVmZ2hpamtsbW5vcHFycw",
+    "name": "Phương's iPhone",
+    "scopes": [
+      "sessions:read",
+      "sessions:write",
+      "permissions:answer",
+      "assistant:chat",
+      "board:read"
+    ],
+    "projects": ["lanework-public", "lanework-cloud"],
+    "createdAt": "2026-12-16T09:30:00.000Z",
+    "lastSeenAt": "2026-12-16T09:31:12.250Z"
+  },
+  "limits": {
+    "requestBytes": 65536,
+    "frameBytes": 1048576,
+    "subscriptions": 8,
+    "snapshotTurns": 200,
+    "turnTextChars": 32768,
+    "boardCards": 50
+  }
+}
