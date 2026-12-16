@@ -48,6 +48,13 @@ export interface TicketProofHeader {
  * minutes, `htm` and `htu` match the request, `jkt` is the stored key's
  * thumbprint (RFC 7638: SHA-256 of the canonical JWK, base64url) and the
  * device is not revoked. An invalid proof fails; nothing replaces it.
+ *
+ * The header is exactly {@link TicketProofHeader}: `typ` is `lw-ticket+jwt`
+ * (a plain `JWT` is refused, so a proof cannot pass as a token) and `kid` is
+ * required. The desktop verifies the signature over the two parts as they
+ * arrived, so key order and spacing inside the JSON are free; any field not in
+ * these types is refused. `POST /v1/ticket` has an empty body. Test vector:
+ * `fixtures/mobile/vectors/auth-v1.json`, `ticketProof`.
  */
 export interface TicketProofPayload {
   htm: "POST";

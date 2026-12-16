@@ -4,14 +4,17 @@ import {
   CAPABILITIES,
   formatPairingUrl,
   hasCapability,
+  isTicketRequestProof,
   MOBILE_EVENTS,
   MOBILE_METHODS,
   MOBILE_SCHEMAS,
   MOBILE_SHAPES,
   mobileProblems,
+  PAIR_PROOF_LAYOUT,
   type PairingLink,
   paramsProblems,
   parsePairingUrl,
+  SAS_LAYOUT,
   SCOPES,
   sasFromDigest,
 } from "../src";
@@ -373,5 +376,83 @@ describe("short authentication string", () => {
     expect(sasFromDigest(digest(0, 15, 66, 64))).toBe("000000");
     expect(sasFromDigest(digest(255, 255, 255, 255))).toBe("967295");
     expect(sasFromDigest(digest(0x80, 0, 0, 0))).toBe("483648");
+  });
+});
+
+describe("auth test vectors", () => {
+  const vectors = JSON.parse(
+    readFileSync(new URL("vectors/auth-v1.json", DIR), "utf8"),
+  );
+  const ascii = (text: string) => new TextEncoder().encode(text);
+  const raw = (text: string) => new Uint8Array(Buffer.from(text, "base64url"));
+  const join = (...parts: Uint8Array[]) =>
+    Uint8Array.from(parts.flatMap((part) => [...part]));
+  const sha = async (bytes: Uint8Array) =>
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const key = vectors.devicePublicKey;
+  const x = raw(key.x);
+  const y = raw(key.y);
+  const verify = async (signature: string, bytes: Uint8Array) =>
+    crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      await crypto.subtle.importKey(
+        "jwk",
+        key,
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"],
+      ),
+      raw(signature),
+      bytes,
+    );
+
+  test("the pairing proof signs label, secret, nonce, x and y", async () => {
+    const { pairing } = vectors;
+    const bytes = join(
+      ascii(PAIR_PROOF_LAYOUT),
+      ascii(pairing.secret),
+      raw(pairing.nonce),
+      x,
+      y,
+    );
+    expect(bytes.length).toBe(132);
+    expect(Buffer.from(bytes).toString("hex")).toBe(pairing.signingInputHex);
+    expect(await verify(pairing.signature, bytes)).toBe(true);
+  });
+
+  test("the SAS comes from label, secret, x, y and the raw pin", async () => {
+    const { pairing, sas } = vectors;
+    const digest = await sha(
+      join(ascii(SAS_LAYOUT), ascii(pairing.secret), x, y, raw(pairing.pin)),
+    );
+    expect(Buffer.from(digest).toString("hex")).toBe(sas.digestHex);
+    expect(sasFromDigest(digest)).toBe(sas.digits);
+  });
+
+  test("the ticket proof is a compact ES256 JWS the checker accepts", async () => {
+    const { ticketProof: proof } = vectors;
+    const thumbprint = Buffer.from(
+      await sha(ascii(proof.thumbprintInput)),
+    ).toString("base64url");
+    expect(thumbprint).toBe(proof.jkt);
+    expect(
+      isTicketRequestProof({ header: proof.header, payload: proof.payload }),
+    ).toBe(true);
+    const [head = "", body = "", signature = ""] = proof.compact.split(".");
+    expect(`${head}.${body}`).toBe(proof.signingInput);
+    expect(JSON.parse(Buffer.from(head, "base64url").toString())).toEqual(
+      proof.header,
+    );
+    expect(JSON.parse(Buffer.from(body, "base64url").toString())).toEqual(
+      proof.payload,
+    );
+    expect(raw(signature).length).toBe(64);
+    expect(await verify(signature, ascii(proof.signingInput))).toBe(true);
+    expect(
+      isTicketRequestProof({
+        header: { alg: "ES256", typ: "JWT" },
+        payload: proof.payload,
+      }),
+    ).toBe(false);
   });
 });

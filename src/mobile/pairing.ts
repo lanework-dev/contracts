@@ -39,7 +39,12 @@ import { guard, int, list, obj, opt, type Shape, str } from "./shape";
 /** The scheme and path of a pairing link. */
 export const PAIRING_URL_PREFIX = "lanework://pair?";
 
-/** The pairing secret: 128 bits as RFC 4648 base32 without padding, 26 characters. */
+/**
+ * The pairing secret: 128 bits as RFC 4648 base32 (alphabet `A-Z2-7`) without
+ * padding, 26 characters, upper case on the wire and in every signed byte.
+ * A phone that lets the user type it upper-cases it first; the desktop
+ * refuses lower case rather than folding it.
+ */
 export const PAIRING_SECRET_PATTERN = /^[A-Z2-7]{26}$/;
 
 /**
@@ -152,6 +157,7 @@ export function parsePairingUrl(url: string): PairingLink | null {
 
 /**
  * What the phone signs at pairing: proof that it holds the key it presents.
+ * Test vector: `fixtures/mobile/vectors/auth-v1.json`, `pairing`.
  *
  * The signed bytes are fixed-length, so nothing needs a separator:
  *
@@ -162,6 +168,10 @@ export function parsePairingUrl(url: string): PairingLink | null {
  * x              32 bytes, the key's x
  * y              32 bytes, the key's y
  * ```
+ *
+ * 132 bytes in all, no separator, no length prefix. `x` and `y` are the
+ * decoded JWK coordinates, which is the X9.63 point without its leading 0x04
+ * byte. The label keeps the signature from passing as any other proof.
  *
  * The signature is ES256 (ECDSA P-256 with SHA-256) in the JOSE form: the
  * 64 bytes r then s, base64url, 86 characters. It binds the code, the
@@ -180,6 +190,9 @@ export const PAIR_PROOF_LAYOUT = "lw-pair-v1" as const;
  * number = the first 4 bytes of digest as an unsigned big-endian integer
  * digits = number mod 10^6, zero-padded to 6 digits
  * ```
+ *
+ * `pin` here is the 32 raw bytes, not its base64url text. Test vector:
+ * `fixtures/mobile/vectors/auth-v1.json`, `sas`.
  *
  * Shown as `123 456`. {@link sasFromDigest} does the last two steps.
  */

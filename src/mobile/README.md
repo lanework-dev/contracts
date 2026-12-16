@@ -56,7 +56,10 @@ read the same bytes. `PairingLink.url.txt` is the exact QR URL of
 - **Proofs.** A device signs each ticket request, and each command that
   changes something or answers a prompt (`sessions.send`, `sessions.stop`,
   `permission.answer`), with its P-256 key (ES256, JOSE r||s). Reads ride on
-  the ticket. `htu` is a path, never a host.
+  the ticket. `htu` is a path, never a host. Byte-exact layouts live in
+  `pairing.ts` (`PAIR_PROOF_LAYOUT`, `SAS_LAYOUT`) and `ticket.ts`; a worked
+  example of each is in `fixtures/mobile/vectors/auth-v1.json`, checked by
+  `test/mobile.test.ts`.
 - **No direct transport assumed.** Addresses appear only in `PairingLink`. A
   relay forwards `/v1/ticket`, the pairing calls and the socket's bytes without
   changing a frame or a signed field.
