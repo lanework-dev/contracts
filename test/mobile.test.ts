@@ -169,6 +169,7 @@ describe("methods", () => {
         "assistant.open",
         "board.card",
         "board.view",
+        "device.revoke",
         "hello",
         "needs.list",
         "permission.answer",
@@ -198,13 +199,33 @@ describe("methods", () => {
       expect(MOBILE_METHODS[name].proof).toBe(true);
   });
 
-  test("only those three methods need a proof", () => {
+  test("device.revoke needs no scope, its own capability and a proof", () => {
+    const spec = MOBILE_METHODS["device.revoke"];
+    expect(spec.scope).toBeNull();
+    expect(spec.capability).toBe("device.revoke");
+    expect(spec.proof).toBe(true);
+    // Only the caller's own device: the params cannot name another one.
+    expect(
+      paramsProblems("device.revoke", {
+        clientId: "6F1C2B7E-3D4A-4E5B-9C8D-1A2B3C4D5E6F",
+        device: "5OHdmgvtzyaJRTPEPnOcbg",
+      })?.length,
+    ).toBeGreaterThan(0);
+    expect(hasCapability(["core", "board.read"], "device.revoke")).toBe(false);
+  });
+
+  test("only those four methods need a proof", () => {
     const signed = Object.entries(MOBILE_METHODS)
       .filter(([, spec]) => spec.proof)
       .map(([name]) => name)
       .sort();
     expect(signed).toEqual(
-      ["permission.answer", "sessions.send", "sessions.stop"].sort(),
+      [
+        "device.revoke",
+        "permission.answer",
+        "sessions.send",
+        "sessions.stop",
+      ].sort(),
     );
   });
 

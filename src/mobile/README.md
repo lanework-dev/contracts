@@ -46,6 +46,8 @@ read the same bytes. `PairingLink.url.txt` is the exact QR URL of
   reason to the socket's close code: 1001 going away (reconnect), 4401 reauth
   (new ticket), 4403 revoked or kill switch (do not retry), 4409 replaced by a
   newer socket of the same device. The code always arrives; the event may not.
+  After `device.revoke` the desktop answers first, then closes with 4403
+  (`revoked`): the phone forgets the pairing and does not retry.
 - **Strictness.** The checkers here refuse unknown fields, over-long strings
   and values outside an enum: the desktop checks every request this way, and
   the parity script checks every frame it sends. A phone's decoder of
@@ -59,7 +61,7 @@ read the same bytes. `PairingLink.url.txt` is the exact QR URL of
   unknown.
 - **Proofs.** A device signs each ticket request, and each command that
   changes something or answers a prompt (`sessions.send`, `sessions.stop`,
-  `permission.answer`), with its P-256 key (ES256, JOSE r||s). Reads ride on
+  `permission.answer`, `device.revoke`), with its P-256 key (ES256, JOSE r||s). Reads ride on
   the ticket. `htu` is a path, never a host. Byte-exact layouts live in
   `pairing.ts` (`PAIR_PROOF_LAYOUT`, `SAS_LAYOUT`) and `ticket.ts`; a worked
   example of each is in `fixtures/mobile/vectors/auth-v1.json`, checked by
