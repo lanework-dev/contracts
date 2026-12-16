@@ -12,8 +12,8 @@
 //   `unsupported_capability`.
 // - `proof` says the frame carries a `CommandProof` (see ticket.ts). Only the
 //   commands that change something or answer a prompt carry one
-//   (`sessions.send`, `sessions.stop`, `permission.answer`). Reads lean on the
-//   ticket, which already proved the device.
+//   (`sessions.send`, `sessions.stop`, `permission.answer`, `device.revoke`).
+//   Reads lean on the ticket, which already proved the device.
 //   NOTE: a proof is a Secure Enclave signature, and signing every read would
 //   ask for Face ID on every poll.
 // - `params` carry no address, no path and no input: ids only, plus text for
@@ -185,6 +185,17 @@ export interface BoardViewParams {
   cursor?: string;
 }
 
+/**
+ * `device.revoke`: the device unpairs itself (0.10.0).
+ *
+ * NOTE: No device id: the desktop revokes the socket's own device and no
+ * other, so a phone cannot even name another one. It answers, then closes
+ * the socket with 4403 (`revoked`); the device's tickets and held sends are
+ * gone and the phone forgets the pairing. A phone calls it best-effort on
+ * Unpair: the Mac may be away, and its Settings can still revoke the row.
+ */
+export type DeviceRevokeParams = KeyOnly;
+
 export interface BoardCardParams {
   clientId: string;
   project: string;
@@ -222,6 +233,7 @@ export interface MobileMethodTypes {
   };
   "board.view": { params: BoardViewParams; result: BoardView };
   "board.card": { params: BoardCardParams; result: CardDetailView };
+  "device.revoke": { params: DeviceRevokeParams; result: EmptyResult };
 }
 
 export type MobileMethodName = keyof MobileMethodTypes;
@@ -397,6 +409,14 @@ export const MOBILE_METHODS: {
       card: idShape,
     }),
     result: cardDetailViewShape,
+  },
+  // Any paired device may unpair itself: no scope, but always signed.
+  "device.revoke": {
+    scope: null,
+    capability: "device.revoke",
+    proof: true,
+    params: keyOnlyShape,
+    result: emptyResultShape,
   },
 };
 

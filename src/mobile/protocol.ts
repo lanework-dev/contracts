@@ -44,6 +44,8 @@ export const PROTOCOL_VERSION = 1;
  * - `needs`: what waits on the user, and its counter and card events.
  * - `assistant`: open the Assistant's conversation.
  * - `board.read`: the board, read only.
+ * - `device.revoke`: the device unpairs itself (0.10.0). A desktop without it
+ *   leaves the row to the Mac's Settings.
  */
 export const CAPABILITIES = [
   "core",
@@ -54,6 +56,7 @@ export const CAPABILITIES = [
   "needs",
   "assistant",
   "board.read",
+  "device.revoke",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
