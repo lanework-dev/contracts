@@ -42,6 +42,10 @@ read the same bytes. `PairingLink.url.txt` is the exact QR URL of
   version parity. A frame carries no version. An unknown method answers
   `unsupported_method`, a missing capability `unsupported_capability`, an
   unknown event name is ignored: none of them closes the socket.
+- **Close codes.** `MOBILE_CLOSE_CODES` (events.ts) maps each `closing`
+  reason to the socket's close code: 1001 going away (reconnect), 4401 reauth
+  (new ticket), 4403 revoked or kill switch (do not retry), 4409 replaced by a
+  newer socket of the same device. The code always arrives; the event may not.
 - **Strictness.** The checkers here refuse unknown fields, over-long strings
   and values outside an enum: the desktop checks every request this way, and
   the parity script checks every frame it sends. A phone's decoder of

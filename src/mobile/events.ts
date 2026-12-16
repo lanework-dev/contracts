@@ -47,8 +47,35 @@ export const CLOSING_REASONS = [
  * mean do not retry.
  */
 export interface ClosingEvent {
-  reason: (typeof CLOSING_REASONS)[number];
+  reason: ClosingReason;
 }
+
+export type ClosingReason = (typeof CLOSING_REASONS)[number];
+
+/**
+ * The WebSocket close code the desktop uses for each closing reason.
+ *
+ * - 1001: the desktop is going away or moved. Reconnect with backoff.
+ * - 4401: the session ended. Mint a new ticket and reconnect at once.
+ * - 4403: revoked or turned off. Do not retry on your own. Without the
+ *   `closing` event, one `POST /v1/ticket` tells them apart: `revoked` means
+ *   pair again; no answer means the gateway is off.
+ * - 4409: a newer socket of the same device took over. Stay quiet; the newer
+ *   socket is the live one.
+ *
+ * NOTE: The code is what always arrives. A `closing` event can be lost when
+ * the link drops, so a phone acts on the code and reads the reason when it
+ * has one.
+ */
+export const MOBILE_CLOSE_CODES = {
+  shutdown: 1001,
+  restart: 1001,
+  address_changed: 1001,
+  reauth: 4401,
+  revoked: 4403,
+  kill_switch: 4403,
+  replaced: 4409,
+} as const satisfies Record<ClosingReason, number>;
 
 export const permissionEventShape: Shape<PermissionEvent> = obj({
   card: permissionCardViewShape,

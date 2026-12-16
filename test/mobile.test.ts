@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import {
   CAPABILITIES,
+  CLOSING_REASONS,
   formatPairingUrl,
   hasCapability,
   isTicketRequestProof,
+  MOBILE_CLOSE_CODES,
   MOBILE_EVENTS,
   MOBILE_METHODS,
   MOBILE_SCHEMAS,
@@ -454,5 +456,27 @@ describe("auth test vectors", () => {
         payload: proof.payload,
       }),
     ).toBe(false);
+  });
+});
+
+describe("close codes", () => {
+  test("every closing reason has its code", () => {
+    expect(Object.keys(MOBILE_CLOSE_CODES).sort()).toEqual(
+      [...CLOSING_REASONS].sort(),
+    );
+    expect(MOBILE_CLOSE_CODES).toEqual({
+      shutdown: 1001,
+      restart: 1001,
+      address_changed: 1001,
+      reauth: 4401,
+      revoked: 4403,
+      kill_switch: 4403,
+      replaced: 4409,
+    });
+  });
+
+  test("only codes a server may send", () => {
+    for (const code of Object.values(MOBILE_CLOSE_CODES))
+      expect(code === 1001 || (code >= 4000 && code <= 4999)).toBe(true);
   });
 });
