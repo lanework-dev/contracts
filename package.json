@@ -1,6 +1,6 @@
 {
   "name": "@lanework/contracts",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "description": "The contract between the Lanework desktop app, its checkpoint hook, the Lanework API and their MCP servers: HTTP request and response shapes, the board, kit and control tool contracts (types, JSON Schema builders and run-time output shapes).",
   "license": "MIT",
@@ -32,7 +32,8 @@
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check:size": "bun scripts/check-size.ts"
+    "check:size": "bun scripts/check-size.ts",
+    "export:schemas": "bun scripts/export-mobile-schemas.ts"
   },
   "homepage": "https://github.com/lanework-dev/contracts#readme",
   "bugs": {

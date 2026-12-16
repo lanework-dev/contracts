@@ -1,0 +1,9 @@
+{
+  "client": {
+    "app": "Lanework",
+    "build": "42",
+    "platform": "ios"
+  },
+  "protocol": 1,
+  "capabilities": []
+}

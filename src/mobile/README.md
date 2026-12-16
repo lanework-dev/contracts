@@ -1,0 +1,80 @@
+# Mobile gateway protocol v1
+
+The frames, commands and pairing types the Lanework desktop and the phone
+share (BE-05). Types, run-time checkers and JSON Schema only: no Node, no
+Electron, no clock, no network.
+
+Each type is a TypeScript interface, a shape built with `shape.ts` (the checker
+and the JSON Schema both come from it, and the compiler refuses a shape that
+accepts more than its interface) and a golden fixture in `fixtures/mobile/`.
+`MOBILE_SHAPES` and `MOBILE_SCHEMAS` hold every type by name;
+`mobileProblems(name, value)` checks one. `bun run export:schemas` writes
+`schemas/mobile/<Name>.json` (generated, git-ignored).
+
+Fixtures: `fixtures/mobile/<Type>.json` (or `<Type>.<variant>.json`) must pass;
+`fixtures/mobile/invalid/<Type>.<why>.json` must fail. The phone's Swift tests
+read the same bytes. `PairingLink.url.txt` is the exact QR URL of
+`PairingLink.json`.
+
+## Files, in landing order
+
+| File | Holds |
+| --- | --- |
+| `protocol.ts` | `PROTOCOL_VERSION`, `Capability`, `ErrorCode`, the frames (`MobileEnvelope`), `Hello`, `HelloResult`, `PublicHello` |
+| `device.ts`, `pairing.ts` | `Scope`, `DeviceKey`, `DeviceView`, `PairingLink`, `PairRequest`, `PairResult`, the proof and SAS layouts |
+| `ticket.ts` | `lw.v1`, `TicketRequestProof`, `TicketResult`, `CommandProof` |
+| `sessions.ts` | `ProjectItem`, `SessionItem`, `SessionStatus`, `EngineStateView` |
+| `transcript.ts` | `TranscriptSnapshot`, `TurnView`, `TranscriptEvent`, the cursor rules |
+| `permissions.ts` | `PermissionCardView`, `QuestionView`, `PermissionAnswerRequest` |
+| `needs.ts` | `AssistantMessage`, `NeedsItem` |
+| `board.ts` | `BoardView`, `LaneView`, `CardView`, `CardDetailView` |
+| `methods.ts`, `events.ts` | `MOBILE_METHODS` and `MOBILE_EVENTS`: params, result, scope, capability, proof |
+
+## Rules
+
+- **Frames.** JSON text, one message per frame, UTF-8, no binary. A frame is a
+  `request` (`id`, `method`, `params`, optional `proof`), a `response` (`id`,
+  `ok`, then `result` or `error`) or an `event` (`event`, `data`, and `sub` and
+  `seq` for a subscription).
+- **Versioning.** `hello` exchanges an integer protocol version and capability
+  strings. The chosen version is the lower of the two. A phone shows a feature
+  only when its capability is in `HelloResult.capabilities`, and never requires
+  version parity. A frame carries no version. An unknown method answers
+  `unsupported_method`, a missing capability `unsupported_capability`, an
+  unknown event name is ignored: none of them closes the socket.
+- **Strictness.** The checkers here refuse unknown fields, over-long strings
+  and values outside an enum: the desktop checks every request this way, and
+  the parity script checks every frame it sends. A phone's decoder of
+  desktop frames should ignore fields it does not know: a newer desktop adds
+  them behind a capability.
+- **Idempotency.** Every command's `params` holds `clientId`, a UUID made once
+  per command. The desktop remembers the answer 10 minutes per device and
+  replays it on a retry. A reply to the same `clientId` is the same reply.
+- **Cursors.** See the comment in `transcript.ts`: `seq` per conversation,
+  `epoch` per desktop run, `events: null` plus a snapshot when the cursor is
+  unknown.
+- **Proofs.** A device signs each ticket request, and each command that
+  changes something or answers a prompt (`sessions.send`, `sessions.stop`,
+  `permission.answer`), with its P-256 key (ES256, JOSE r||s). Reads ride on
+  the ticket. `htu` is a path, never a host. Byte-exact layouts live in
+  `pairing.ts` (`PAIR_PROOF_LAYOUT`, `SAS_LAYOUT`) and `ticket.ts`; a worked
+  example of each is in `fixtures/mobile/vectors/auth-v1.json`, checked by
+  `test/mobile.test.ts`.
+- **No direct transport assumed.** Addresses appear only in `PairingLink`. A
+  relay forwards `/v1/ticket`, the pairing calls and the socket's bytes without
+  changing a frame or a signed field.
+
+## Never on the wire
+
+- A permission answer's mode, rule, tool input, path or folder, "always allow",
+  "allow for the session": `PermissionAnswerRequest` refuses all of them.
+- Tool input or output (a tool row is `{tool, summary}`), an engine's error
+  message, a terminal's id or output, files, diffs, git operations, the file
+  tree, `~/.claude*`, Lanework or cloud credentials, MCP tool lists, memory
+  files, the permission rules store, `lanework-kit` search, image bytes.
+- The pairing secret outside the URL fragment and the pairing request; a
+  private key at all; an address or host in a signed field.
+- Board writes, including a lane move.
+
+Adding any of these is a new scope and a new capability, never a widening of an
+existing one.

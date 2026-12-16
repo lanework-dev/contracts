@@ -1,0 +1,20 @@
+{
+  "kind": "turn",
+  "turn": {
+    "id": "turn-42",
+    "role": "assistant",
+    "text": "Two specs fail. I am looking at the first now.",
+    "truncated": false,
+    "tools": [
+      {
+        "tool": "Bash",
+        "summary": "bun test"
+      },
+      {
+        "tool": "Read",
+        "summary": "src/index.ts"
+      }
+    ],
+    "at": "2026-12-16T09:31:12.250Z"
+  }
+}

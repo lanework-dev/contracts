@@ -1,0 +1,14 @@
+{
+  "id": "ZGVmZ2hpamtsbW5vcHFycw",
+  "name": "Phương's iPhone",
+  "scopes": [
+    "sessions:read",
+    "sessions:write",
+    "permissions:answer",
+    "assistant:chat",
+    "board:read"
+  ],
+  "projects": ["lanework-public", "lanework-cloud"],
+  "createdAt": "2026-12-16T09:30:00.000Z",
+  "lastSeenAt": "2026-12-16T09:31:12.250Z"
+}

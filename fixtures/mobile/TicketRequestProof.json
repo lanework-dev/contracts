@@ -1,0 +1,15 @@
+{
+  "header": {
+    "alg": "ES256",
+    "typ": "lw-ticket+jwt",
+    "kid": "ZGVmZ2hpamtsbW5vcHFycw"
+  },
+  "payload": {
+    "htm": "POST",
+    "htu": "/v1/ticket",
+    "iat": 1797413400,
+    "jti": "AAECAwQFBgcICQoLDA0ODw",
+    "did": "ZGVmZ2hpamtsbW5vcHFycw",
+    "jkt": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+  }
+}
