@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
+import {
+  createECDH,
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  sign,
+  verify,
+} from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import {
   CAPABILITIES,
   CLOSING_REASONS,
   formatPairingUrl,
   hasCapability,
+  isCommandProof,
   isTicketRequestProof,
   MOBILE_CLOSE_CODES,
   MOBILE_EVENTS,
@@ -500,4 +509,110 @@ describe("close codes", () => {
     for (const code of Object.values(MOBILE_CLOSE_CODES))
       expect(code === 1001 || (code >= 4000 && code <= 4999)).toBe(true);
   });
+});
+
+describe("command proof vectors", () => {
+  const file = JSON.parse(
+    readFileSync(new URL("vectors/command-proof-v1.json", DIR), "utf8"),
+  );
+  const { key } = file;
+  const b64 = (bytes: Uint8Array | string) =>
+    Buffer.from(bytes).toString("base64url");
+  const sha = (text: string) =>
+    b64(createHash("sha256").update(text, "utf8").digest());
+  // RFC 8785 for the values params hold: keys sorted by UTF-16 code units,
+  // strings and numbers as JSON.stringify writes them, no spaces.
+  const canonical = (value: unknown): string => {
+    if (value === null || typeof value !== "object")
+      return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .map((name) => `${JSON.stringify(name)}:${canonical(record[name])}`)
+      .join(",")}}`;
+  };
+  const publicKey = createPublicKey({
+    key: { kty: "EC", crv: "P-256", x: key.x, y: key.y },
+    format: "jwk",
+  });
+  const p1363 = { key: publicKey, dsaEncoding: "ieee-p1363" as const };
+
+  test("the public key and its thumbprint come from the private scalar", () => {
+    const ecdh = createECDH("prime256v1");
+    ecdh.setPrivateKey(Buffer.from(key.d, "base64url"));
+    const point = ecdh.getPublicKey();
+    expect(b64(point.subarray(1, 33))).toBe(key.x);
+    expect(b64(point.subarray(33))).toBe(key.y);
+    expect(file.thumbprintInput).toBe(
+      `{"crv":"P-256","kty":"EC","x":"${key.x}","y":"${key.y}"}`,
+    );
+    expect(sha(file.thumbprintInput)).toBe(file.jkt);
+    expect(
+      b64(createHash("sha256").update(key.dSeed.split('"')[1]).digest()),
+    ).toBe(key.d);
+  });
+
+  test("two vectors, the second with escapes in params", () => {
+    expect(file.vectors.length).toBe(2);
+    const text = file.vectors[1].params.text as string;
+    // Quote, backslash, slash, controls, DEL, U+2028: JSON.stringify and
+    // RFC 8785 escape only the first two and the controls below U+0020.
+    for (const part of [
+      '"',
+      "\\",
+      "/",
+      "\n",
+      "\t",
+      "\u0001",
+      "\u007f",
+      "\u2028",
+    ])
+      expect(text).toContain(part);
+    expect([...text].some((char) => (char.codePointAt(0) ?? 0) > 0x7f)).toBe(
+      true,
+    );
+  });
+
+  for (const vector of file.vectors)
+    test(`${vector.name}: every value is recomputed from the key and params`, () => {
+      expect(paramsProblems(vector.method, vector.params)).toEqual([]);
+      expect(canonical(vector.params)).toBe(vector.canonical);
+      expect(sha(vector.canonical)).toBe(vector.ph);
+      const proof = { header: vector.header, payload: vector.payload };
+      expect(isCommandProof(proof)).toBe(true);
+      expect(vector.header.kid).toBe(file.deviceId);
+      expect(vector.payload).toMatchObject({
+        did: file.deviceId,
+        jkt: file.jkt,
+        method: vector.method,
+        cid: vector.params.clientId,
+        ph: vector.ph,
+      });
+      expect(JSON.stringify(vector.header)).toBe(vector.headerJson);
+      expect(JSON.stringify(vector.payload)).toBe(vector.payloadJson);
+      expect(vector.signingInput).toBe(
+        `${b64(vector.headerJson)}.${b64(vector.payloadJson)}`,
+      );
+      expect(vector.compact).toBe(`${vector.signingInput}.${vector.signature}`);
+      const signature = Buffer.from(vector.signature, "base64url");
+      expect(signature.length).toBe(64);
+      const input = Buffer.from(vector.signingInput, "ascii");
+      expect(verify("sha256", input, p1363, signature)).toBe(true);
+      // The private scalar signs bytes the public key accepts: a fresh
+      // signature differs (ECDSA is randomized) but verifies the same way.
+      const privateKey = createPrivateKey({
+        key: { kty: "EC", crv: "P-256", x: key.x, y: key.y, d: key.d },
+        format: "jwk",
+      });
+      const fresh = sign("sha256", input, {
+        key: privateKey,
+        dsaEncoding: "ieee-p1363",
+      });
+      expect(verify("sha256", input, p1363, fresh)).toBe(true);
+      // One changed character in params no longer matches `ph`.
+      expect(sha(canonical({ ...vector.params, text: "x" }))).not.toBe(
+        vector.ph,
+      );
+    });
 });
