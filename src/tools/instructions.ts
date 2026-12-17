@@ -139,6 +139,18 @@ const REVIEW_SHORT =
   "offered boxes false, Other text as the note). Never tick a decision they " +
   "did not pick. Work starts only once it answers ready: true.";
 
+/**
+ * Any choice or approval, not only a card review: asked with the harness's
+ * own ask tool so it does not sink in a busy chat. Same rule the desktop
+ * app adds to the sessions it starts (askToolHint).
+ */
+const ASK_RULE =
+  "When you need the user to choose or approve something, ask with your " +
+  "harness's ask tool (Claude: AskUserQuestion; Antigravity: ask_question): " +
+  "at most 4 questions a turn, the recommended option first and marked as " +
+  'recommended. Never end a reply on "see below" instead. Without an ask ' +
+  "tool, list every option in full in your reply, the recommended one first. ";
+
 /** Every board tool's rules: the full toolset's `initialize` instructions. */
 export const BOARD_INSTRUCTIONS =
   INTRO +
@@ -151,6 +163,7 @@ export const BOARD_INSTRUCTIONS =
   HAND_OFF +
   WRITE_STREAMS +
   RUN_STREAMS +
+  ASK_RULE +
   REVIEW_SHORT;
 
 /**
@@ -167,7 +180,8 @@ export const BOARD_WORKER_INSTRUCTIONS =
   "its name. Do not start a card still in todo with decisions unticked. " +
   CHECKPOINT_FLOW +
   HAND_OFF +
-  RUN_STREAMS.trimEnd();
+  RUN_STREAMS +
+  ASK_RULE.trimEnd();
 
 /**
  * The tools a session STARTED on one card is served (BE-35/D3 on the cloud):
