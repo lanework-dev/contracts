@@ -148,7 +148,7 @@ const ASK_RULE =
   "When you need the user to choose or approve something, ask with your " +
   "harness's ask tool (Claude: AskUserQuestion; Antigravity: ask_question): " +
   "at most 4 questions a turn, the recommended option first and marked as " +
-  "recommended. Never end a reply on \"see below\" instead. Without an ask " +
+  'recommended. Never end a reply on "see below" instead. Without an ask ' +
   "tool, list every option in full in your reply, the recommended one first. ";
 
 /** Every board tool's rules: the full toolset's `initialize` instructions. */
