@@ -11,10 +11,11 @@
 //    stop, never "continue anyway".
 // 4. `GET /v1/hello` gives a `nonce`; the phone sends `POST /v1/pair` with a
 //    {@link PairRequest}, signed as {@link PAIR_PROOF_LAYOUT} says.
-// 5. The Mac checks the code (hash, expiry, unused, at most 5 wrong tries) and
-//    the signature, then shows the {@link SAS_LAYOUT} digits and an Allow
-//    button. The phone shows the same digits. The POST answers only after the
-//    user clicks Allow: a {@link PairResult}, or an error if they decline.
+// 5. The Mac checks the code (hash, expiry, unused; the third wrong try kills
+//    it) and the signature, then shows the {@link SAS_LAYOUT} digits and an
+//    Allow button. The phone shows the same digits. The POST answers only
+//    after the user clicks Allow: a {@link PairResult}, or an error if they
+//    decline.
 //
 // NOTE: Nothing here but `PairingLink` names an address. A relay added later
 // forwards the same requests and frames; it adds a field to the link under a
