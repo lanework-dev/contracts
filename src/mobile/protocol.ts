@@ -46,6 +46,9 @@ export const PROTOCOL_VERSION = 1;
  * - `assistant.start`: create the Assistant's conversation when it has none
  *   (0.11.0). A desktop without it can only open one already started on the
  *   Mac; the phone hides its start button.
+ * - `assistant.clear`, `assistant.wrapup`: clear the Assistant's conversation,
+ *   or wrap it up into a new one from a handoff (0.12.0). A desktop without
+ *   them leaves both to the Mac; the phone hides the two actions.
  * - `board.read`: the board, read only.
  * - `device.revoke`: the device unpairs itself (0.10.0). A desktop without it
  *   leaves the row to the Mac's Settings.
@@ -61,6 +64,8 @@ export const CAPABILITIES = [
   "board.read",
   "device.revoke",
   "assistant.start",
+  "assistant.clear",
+  "assistant.wrapup",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -91,12 +96,19 @@ export function hasCapability(
  * - `worker`: a card's worker session; it is not sendable from the phone.
  * - `terminal`: a terminal runs the session; Lanework cannot send to it.
  * - `not_ready`: the desktop is starting or the thing is not open yet.
+ * - `busy`: the thing is working (a turn runs) and cannot be changed now;
+ *   `retryable`. Never remembered for a `clientId` replay: the same request
+ *   may succeed once the turn ends (0.12.0).
  * - `invalid`: the request is malformed or breaks a limit.
  * - `unsupported_capability`: the desktop lacks the capability the method needs.
  * - `unsupported_method`: the desktop does not know the method.
  * - `revoked`: the device was revoked on the Mac. The phone forgets the pairing.
  * - `too_large`: the frame or the answer is over a cap.
  * - `internal`: the desktop failed; nothing more is said.
+ *
+ * NOTE: The list grows. A phone built on an older version meets a code it
+ * does not know (a 0.11 phone and `busy`): it shows it as a generic error,
+ * honours `retryable`, and never drops the socket for it.
  */
 export const ERROR_CODES = [
   "unauthorized",
@@ -113,6 +125,7 @@ export const ERROR_CODES = [
   "revoked",
   "too_large",
   "internal",
+  "busy",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

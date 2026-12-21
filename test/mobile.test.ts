@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import {
   CAPABILITIES,
   CLOSING_REASONS,
+  ERROR_CODES,
   formatPairingUrl,
   hasCapability,
   isCommandProof,
@@ -175,8 +176,10 @@ describe("methods", () => {
   test("the v1 method list is the approved one, plus projects.list", () => {
     expect(Object.keys(MOBILE_METHODS).sort()).toEqual(
       [
+        "assistant.clear",
         "assistant.open",
         "assistant.start",
+        "assistant.wrapup",
         "board.card",
         "board.view",
         "device.revoke",
@@ -259,14 +262,94 @@ describe("methods", () => {
     expect(MOBILE_METHODS["assistant.open"].proof).toBe(false);
   });
 
-  test("only those five methods need a proof", () => {
+  test("assistant.clear and assistant.wrapup: scope assistant:chat, own capability, a proof", () => {
+    for (const method of ["assistant.clear", "assistant.wrapup"] as const) {
+      const spec = MOBILE_METHODS[method];
+      expect(spec.scope).toBe("assistant:chat");
+      expect(spec.capability).toBe(method);
+      expect(spec.proof).toBe(true);
+      const clientId = "9B2E4C1A-7F3D-4A6B-8E5C-2D1F0A9B8C7D";
+      expect(paramsProblems(method, { clientId, project: "p" })).toEqual([]);
+      expect(paramsProblems(method, { project: "p" })?.length).toBeGreaterThan(
+        0,
+      );
+      expect(
+        paramsProblems(method, { clientId, project: "p", text: "hi" })?.length,
+      ).toBeGreaterThan(0);
+      // An older desktop is told apart by the capability.
+      expect(
+        hasCapability(["core", "assistant", "assistant.start"], method),
+      ).toBe(false);
+    }
+    const cleared = (value: unknown) =>
+      mobileProblems("AssistantClearResult", value);
+    expect(cleared({ conversation: "n", previous: "o" })).toEqual([]);
+    expect(cleared({ conversation: "n" })?.length).toBeGreaterThan(0);
+    const wrapped = (value: unknown) =>
+      mobileProblems("AssistantWrapupResult", value);
+    expect(wrapped({ state: "running" })).toEqual([]);
+    expect(
+      wrapped({
+        state: "done",
+        conversation: "n",
+        previous: "o",
+        summary: "s",
+      }),
+    ).toEqual([]);
+    // Running carries nothing else; done never comes without its summary.
+    expect(
+      wrapped({ state: "running", conversation: "n" })?.length,
+    ).toBeGreaterThan(0);
+    expect(
+      wrapped({ state: "done", conversation: "n", previous: "o" })?.length,
+    ).toBeGreaterThan(0);
+    expect(
+      wrapped({ state: "done", conversation: "n", previous: "o", summary: "" })
+        ?.length,
+    ).toBeGreaterThan(0);
+    expect(wrapped({ state: "failed" })?.length).toBeGreaterThan(0);
+  });
+
+  test("assistant_wrapped: a done form and an error form, never both", () => {
+    const spec = MOBILE_EVENTS.assistant_wrapped;
+    expect(spec.capability).toBe("assistant.wrapup");
+    expect(spec.subscribed).toBe(false);
+    const clientId = "9B2E4C1A-7F3D-4A6B-8E5C-2D1F0A9B8C7D";
+    const event = (value: unknown) =>
+      mobileProblems("AssistantWrappedEvent", value);
+    const error = { code: "busy", message: "Busy.", retryable: true };
+    expect(
+      event({ clientId, conversation: "n", previous: "o", summary: "s" }),
+    ).toEqual([]);
+    expect(event({ clientId, error })).toEqual([]);
+    expect(
+      event({ clientId, conversation: "n", previous: "o", summary: "s", error })
+        ?.length,
+    ).toBeGreaterThan(0);
+    expect(event({ error })?.length).toBeGreaterThan(0);
+  });
+
+  test("busy is an error code a body may carry", () => {
+    expect(ERROR_CODES as readonly string[]).toContain("busy");
+    expect(
+      mobileProblems("ErrorBody", {
+        code: "busy",
+        message: "The Assistant is answering.",
+        retryable: true,
+      }),
+    ).toEqual([]);
+  });
+
+  test("only those seven methods need a proof", () => {
     const signed = Object.entries(MOBILE_METHODS)
       .filter(([, spec]) => spec.proof)
       .map(([name]) => name)
       .sort();
     expect(signed).toEqual(
       [
+        "assistant.clear",
         "assistant.start",
+        "assistant.wrapup",
         "device.revoke",
         "permission.answer",
         "sessions.send",

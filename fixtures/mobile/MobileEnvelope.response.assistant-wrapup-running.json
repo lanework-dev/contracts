@@ -1,0 +1,8 @@
+{
+  "type": "response",
+  "id": "req-12",
+  "ok": true,
+  "result": {
+    "state": "running"
+  }
+}

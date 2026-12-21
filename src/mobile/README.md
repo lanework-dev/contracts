@@ -65,12 +65,33 @@ read the same bytes. `PairingLink.url.txt` is the exact QR URL of
   `gone` means only that the project does not exist or is not shared with the
   device. A desktop without the capability answers `unsupported_capability`;
   the phone hides the button.
+- **Clearing and wrapping up the Assistant** (0.12.0, scope `assistant:chat`,
+  signed, one capability each). Both do what the Mac does.
+  - `assistant.clear` releases the conversation (`previous`, kept in the
+    history) and answers a newly reserved one (`conversation`), empty as
+    `assistant.start` makes it.
+  - `assistant.wrapup` runs one turn that writes a handoff, so it answers
+    `{ state: "running" }` at once. When the turn ends, the event
+    `assistant_wrapped` (same `clientId`) carries the new conversation,
+    `previous` and the handoff `summary`, or the error, and then the old
+    conversation is kept. The same `clientId` within 10 minutes answers the
+    current state (`running` or `done` with the same fields), so a phone that
+    missed the event asks again.
+  - `busy`: the Assistant is answering. It is retryable and is **not**
+    remembered for a replay, so the same `clientId` may succeed later.
+  - `rate_limited` (retryable): the Mac's cap of **3 clears or wrap-ups per
+    Assistant per hour**, both counted together.
+  - `gone`: the project is missing or not shared, or there is nothing to clear.
+- **Unknown error codes.** `ErrorCode` grows (`busy` came in 0.12.0). A phone
+  shows a code it does not know as a generic error, honours `retryable` and
+  keeps the socket.
 - **Cursors.** See the comment in `transcript.ts`: `seq` per conversation,
   `epoch` per desktop run, `events: null` plus a snapshot when the cursor is
   unknown.
 - **Proofs.** A device signs each ticket request, and each command that
   changes something or answers a prompt (`sessions.send`, `sessions.stop`,
-  `permission.answer`, `device.revoke`, `assistant.start`), with its P-256 key (ES256, JOSE r||s). Reads ride on
+  `permission.answer`, `device.revoke`, `assistant.start`, `assistant.clear`,
+  `assistant.wrapup`), with its P-256 key (ES256, JOSE r||s). Reads ride on
   the ticket. `htu` is a path, never a host. Byte-exact layouts live in
   `pairing.ts` (`PAIR_PROOF_LAYOUT`, `SAS_LAYOUT`) and `ticket.ts`; a worked
   example of each is in `fixtures/mobile/vectors/auth-v1.json`, and signed

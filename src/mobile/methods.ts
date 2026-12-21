@@ -13,13 +13,13 @@
 // - `proof` says the frame carries a `CommandProof` (see ticket.ts). Only the
 //   commands that change something or answer a prompt carry one
 //   (`sessions.send`, `sessions.stop`, `permission.answer`, `device.revoke`,
-//   `assistant.start`).
+//   `assistant.start`, `assistant.clear`, `assistant.wrapup`).
 //   Reads lean on the ticket, which already proved the device.
 //   NOTE: a proof is a Secure Enclave signature, and signing every read would
 //   ask for Face ID on every poll.
 // - `params` carry no address, no path and no input: ids only, plus text for
 //   `sessions.send` and the answers of a question card.
-import { clientIdShape, epochIdShape, idShape } from "./base";
+import { clientIdShape, epochIdShape, idShape, MOBILE_LIMITS } from "./base";
 import {
   type BoardView,
   boardViewShape,
@@ -61,6 +61,7 @@ import {
   opt,
   type Shape,
   str,
+  union,
 } from "./shape";
 import {
   type SequencedEvent,
@@ -205,6 +206,70 @@ export interface AssistantStartResult {
   created: boolean;
 }
 
+export interface AssistantClearParams {
+  clientId: string;
+  project: string;
+}
+
+/**
+ * `assistant.clear`: the Mac's clear of the Assistant, from the phone (0.12.0).
+ *
+ * The desktop closes the Assistant's engine and releases its conversation
+ * (`previous`): it leaves the Assistant, stays in the history and is never
+ * deleted. In its place it reserves a new one (`conversation`), the way
+ * `assistant.start` does: no message, no turn, nothing spent until the next
+ * send.
+ *
+ * NOTE: Signed, and idempotent per `clientId` for 10 minutes: a retry replays
+ * this answer and clears nothing twice. `busy` while the Assistant answers
+ * (retryable, never replayed). `rate_limited` (retryable) once the Mac's cap
+ * is reached: 3 clears or wrap-ups per Assistant per hour, both counted
+ * together. `gone` when the project is missing or not shared, or there is
+ * nothing to clear.
+ */
+export interface AssistantClearResult {
+  conversation: string;
+  previous: string;
+}
+
+export interface AssistantWrapupParams {
+  clientId: string;
+  project: string;
+}
+
+/**
+ * `assistant.wrapup`: the Mac's wrap up of the Assistant, from the phone
+ * (0.12.0). It runs one model turn that writes a handoff, so the answer does
+ * not wait for it.
+ *
+ * - `running`: the turn started. When it ends, an `assistant_wrapped` event
+ *   with the same `clientId` says how (see events.ts).
+ * - `done`: the old conversation (`previous`) closed and a new one
+ *   (`conversation`) started from the handoff, whose text is `summary` (never
+ *   empty).
+ *
+ * NOTE: A retry with the same `clientId` within 10 minutes answers the
+ * current state, `running` or `done`: a phone that lost the socket learns the
+ * result this way, without the event. A wrap-up that ended without a handoff
+ * keeps the old conversation and answers its error on the retry (and in the
+ * event). `busy` while the Assistant answers (retryable, never replayed);
+ * `rate_limited` and `gone` as for `assistant.clear`, whose hourly cap it
+ * shares.
+ */
+export type AssistantWrapupResult =
+  | { state: "running" }
+  | {
+      state: "done";
+      conversation: string;
+      previous: string;
+      summary: string;
+    };
+
+/** A handoff's text, as `summary` carries it: one turn's worth. */
+export const assistantSummaryShape = str(MOBILE_LIMITS.turnTextChars, {
+  min: 1,
+});
+
 export interface BoardViewParams {
   clientId: string;
   project: string;
@@ -262,6 +327,14 @@ export interface MobileMethodTypes {
   "assistant.start": {
     params: AssistantStartParams;
     result: AssistantStartResult;
+  };
+  "assistant.clear": {
+    params: AssistantClearParams;
+    result: AssistantClearResult;
+  };
+  "assistant.wrapup": {
+    params: AssistantWrapupParams;
+    result: AssistantWrapupResult;
   };
   "board.view": { params: BoardViewParams; result: BoardView };
   "board.card": { params: BoardCardParams; result: CardDetailView };
@@ -427,6 +500,30 @@ export const MOBILE_METHODS: {
     proof: true,
     params: obj({ clientId: clientIdShape, project: idShape }),
     result: obj({ conversation: idShape, created: bool() }),
+  },
+  // Both change the Assistant's conversation: signed, under its chat scope,
+  // each behind its own capability.
+  "assistant.clear": {
+    scope: "assistant:chat",
+    capability: "assistant.clear",
+    proof: true,
+    params: obj({ clientId: clientIdShape, project: idShape }),
+    result: obj({ conversation: idShape, previous: idShape }),
+  },
+  "assistant.wrapup": {
+    scope: "assistant:chat",
+    capability: "assistant.wrapup",
+    proof: true,
+    params: obj({ clientId: clientIdShape, project: idShape }),
+    result: union("state", {
+      running: obj({ state: lit("running") }),
+      done: obj({
+        state: lit("done"),
+        conversation: idShape,
+        previous: idShape,
+        summary: assistantSummaryShape,
+      }),
+    }),
   },
   "board.view": {
     scope: "board:read",

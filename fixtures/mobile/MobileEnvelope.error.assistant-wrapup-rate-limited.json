@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": "req-12",
+  "ok": false,
+  "error": {
+    "code": "rate_limited",
+    "message": "The Assistant was cleared or wrapped up 3 times this hour. Try again later.",
+    "retryable": true
+  }
+}

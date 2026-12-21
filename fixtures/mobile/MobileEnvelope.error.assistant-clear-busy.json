@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": "req-11",
+  "ok": false,
+  "error": {
+    "code": "busy",
+    "message": "The Assistant is answering. Try again when it is done.",
+    "retryable": true
+  }
+}

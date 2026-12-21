@@ -1,12 +1,12 @@
 // What the desktop says unasked: the names an `EventFrame` carries and what
 // is in each one's `data`.
-import { idShape } from "./base";
+import { clientIdShape, idShape, MOBILE_LIMITS } from "./base";
 import {
   type PermissionCardView,
   permissionCardViewShape,
 } from "./permissions";
-import type { Capability } from "./protocol";
-import { guard, int, obj, oneOf, type Shape } from "./shape";
+import { type Capability, type ErrorBody, errorBodyShape } from "./protocol";
+import { alt, guard, int, obj, oneOf, type Shape, str } from "./shape";
 import { type TranscriptEvent, transcriptEventShape } from "./transcript";
 
 /** A card appeared. */
@@ -30,6 +30,24 @@ export interface NeedsEvent {
 export interface EndpointChangedEvent {
   port: number;
 }
+
+/**
+ * An `assistant.wrapup` ended (0.12.0), named by the `clientId` its request
+ * carried. With a handoff: the new conversation, the closed one and the
+ * handoff's text. Without one, or on a failure: the error, and the old
+ * conversation is kept.
+ *
+ * NOTE: Sent once, to the device that asked, if its socket is open. A phone
+ * that missed it sends the same request again: the replay answers the state.
+ */
+export type AssistantWrappedEvent =
+  | {
+      clientId: string;
+      conversation: string;
+      previous: string;
+      summary: string;
+    }
+  | { clientId: string; error: ErrorBody };
 
 export const CLOSING_REASONS = [
   "shutdown",
@@ -95,6 +113,16 @@ export const endpointChangedEventShape: Shape<EndpointChangedEvent> = obj({
   port: int(1, 65535),
 });
 
+export const assistantWrappedEventShape: Shape<AssistantWrappedEvent> = alt(
+  obj({
+    clientId: clientIdShape,
+    conversation: idShape,
+    previous: idShape,
+    summary: str(MOBILE_LIMITS.turnTextChars, { min: 1 }),
+  }),
+  obj({ clientId: clientIdShape, error: errorBodyShape }),
+);
+
 export const closingEventShape: Shape<ClosingEvent> = obj({
   reason: oneOf(CLOSING_REASONS),
 });
@@ -104,6 +132,7 @@ export const isPermissionDoneEvent = guard(permissionDoneEventShape);
 export const isNeedsEvent = guard(needsEventShape);
 export const isEndpointChangedEvent = guard(endpointChangedEventShape);
 export const isClosingEvent = guard(closingEventShape);
+export const isAssistantWrappedEvent = guard(assistantWrappedEventShape);
 
 /** Each event's data, by the name in `EventFrame.event`. */
 export interface MobileEventData {
@@ -113,6 +142,7 @@ export interface MobileEventData {
   needs: NeedsEvent;
   endpoint_changed: EndpointChangedEvent;
   closing: ClosingEvent;
+  assistant_wrapped: AssistantWrappedEvent;
 }
 
 export type MobileEventName = keyof MobileEventData;
@@ -150,4 +180,9 @@ export const MOBILE_EVENTS: {
     data: endpointChangedEventShape,
   },
   closing: { capability: "core", subscribed: false, data: closingEventShape },
+  assistant_wrapped: {
+    capability: "assistant.wrapup",
+    subscribed: false,
+    data: assistantWrappedEventShape,
+  },
 };

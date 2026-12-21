@@ -8,6 +8,7 @@ import {
 } from "./board";
 import { deviceKeyShape, deviceViewShape } from "./device";
 import {
+  assistantWrappedEventShape,
   closingEventShape,
   endpointChangedEventShape,
   needsEventShape,
@@ -100,6 +101,7 @@ const named: Record<string, Shape<any>> = {
   NeedsEvent: needsEventShape,
   EndpointChangedEvent: endpointChangedEventShape,
   ClosingEvent: closingEventShape,
+  AssistantWrappedEvent: assistantWrappedEventShape,
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: as above

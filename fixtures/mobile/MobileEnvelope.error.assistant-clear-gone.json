@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": "req-11",
+  "ok": false,
+  "error": {
+    "code": "gone",
+    "message": "There is nothing to clear.",
+    "retryable": false
+  }
+}
