@@ -176,6 +176,7 @@ describe("methods", () => {
     expect(Object.keys(MOBILE_METHODS).sort()).toEqual(
       [
         "assistant.open",
+        "assistant.start",
         "board.card",
         "board.view",
         "device.revoke",
@@ -223,13 +224,49 @@ describe("methods", () => {
     expect(hasCapability(["core", "board.read"], "device.revoke")).toBe(false);
   });
 
-  test("only those four methods need a proof", () => {
+  test("assistant.start: scope assistant:chat, its own capability, a proof", () => {
+    const spec = MOBILE_METHODS["assistant.start"];
+    expect(spec.scope).toBe("assistant:chat");
+    expect(spec.capability).toBe("assistant.start");
+    expect(spec.proof).toBe(true);
+    const clientId = "9B2E4C1A-7F3D-4A6B-8E5C-2D1F0A9B8C7D";
+    expect(
+      paramsProblems("assistant.start", { clientId, project: "p" }),
+    ).toEqual([]);
+    // No clientId, no idempotency: refused.
+    expect(
+      paramsProblems("assistant.start", { project: "p" })?.length,
+    ).toBeGreaterThan(0);
+    // It sends no message: a text field is refused.
+    expect(
+      paramsProblems("assistant.start", { clientId, project: "p", text: "hi" })
+        ?.length,
+    ).toBeGreaterThan(0);
+    const result = (value: unknown) =>
+      mobileProblems("AssistantStartResult", value);
+    expect(result({ conversation: "c", created: true })).toEqual([]);
+    expect(result({ conversation: "c", created: false })).toEqual([]);
+    expect(
+      result({ conversation: "c", created: "true" })?.length,
+    ).toBeGreaterThan(0);
+    expect(result({ conversation: "c" })?.length).toBeGreaterThan(0);
+    expect(
+      result({ conversation: "c", created: true, extra: 1 })?.length,
+    ).toBeGreaterThan(0);
+    // An older desktop advertising only `assistant` is told apart.
+    expect(hasCapability(["core", "assistant"], "assistant.start")).toBe(false);
+    // assistant.open stays a read.
+    expect(MOBILE_METHODS["assistant.open"].proof).toBe(false);
+  });
+
+  test("only those five methods need a proof", () => {
     const signed = Object.entries(MOBILE_METHODS)
       .filter(([, spec]) => spec.proof)
       .map(([name]) => name)
       .sort();
     expect(signed).toEqual(
       [
+        "assistant.start",
         "device.revoke",
         "permission.answer",
         "sessions.send",

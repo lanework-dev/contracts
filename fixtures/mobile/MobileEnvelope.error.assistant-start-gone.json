@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": "req-10",
+  "ok": false,
+  "error": {
+    "code": "gone",
+    "message": "That project is not shared with this phone.",
+    "retryable": false
+  }
+}

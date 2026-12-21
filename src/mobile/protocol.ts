@@ -43,6 +43,9 @@ export const PROTOCOL_VERSION = 1;
  * - `permissions.answer`: answer a permission or a question card.
  * - `needs`: what waits on the user, and its counter and card events.
  * - `assistant`: open the Assistant's conversation.
+ * - `assistant.start`: create the Assistant's conversation when it has none
+ *   (0.11.0). A desktop without it can only open one already started on the
+ *   Mac; the phone hides its start button.
  * - `board.read`: the board, read only.
  * - `device.revoke`: the device unpairs itself (0.10.0). A desktop without it
  *   leaves the row to the Mac's Settings.
@@ -57,6 +60,7 @@ export const CAPABILITIES = [
   "assistant",
   "board.read",
   "device.revoke",
+  "assistant.start",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];

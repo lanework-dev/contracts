@@ -56,12 +56,21 @@ read the same bytes. `PairingLink.url.txt` is the exact QR URL of
 - **Idempotency.** Every command's `params` holds `clientId`, a UUID made once
   per command. The desktop remembers the answer 10 minutes per device and
   replays it on a retry. A reply to the same `clientId` is the same reply.
+- **Starting the Assistant.** `assistant.open` only names the Assistant's
+  conversation and answers `gone` when it was never opened on the Mac.
+  `assistant.start` (capability `assistant.start`, scope `assistant:chat`,
+  signed, 0.11.0) creates it then, empty: no message, no turn. Its answer says
+  whether it was `created`. A retry with the same `clientId` within 10 minutes
+  replays the first answer, so it never makes a second conversation. Its
+  `gone` means only that the project does not exist or is not shared with the
+  device. A desktop without the capability answers `unsupported_capability`;
+  the phone hides the button.
 - **Cursors.** See the comment in `transcript.ts`: `seq` per conversation,
   `epoch` per desktop run, `events: null` plus a snapshot when the cursor is
   unknown.
 - **Proofs.** A device signs each ticket request, and each command that
   changes something or answers a prompt (`sessions.send`, `sessions.stop`,
-  `permission.answer`, `device.revoke`), with its P-256 key (ES256, JOSE r||s). Reads ride on
+  `permission.answer`, `device.revoke`, `assistant.start`), with its P-256 key (ES256, JOSE r||s). Reads ride on
   the ticket. `htu` is a path, never a host. Byte-exact layouts live in
   `pairing.ts` (`PAIR_PROOF_LAYOUT`, `SAS_LAYOUT`) and `ticket.ts`; a worked
   example of each is in `fixtures/mobile/vectors/auth-v1.json`, and signed

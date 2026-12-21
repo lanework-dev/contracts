@@ -1,0 +1,10 @@
+{
+  "type": "response",
+  "id": "req-10",
+  "ok": false,
+  "error": {
+    "code": "unsupported_capability",
+    "message": "This Mac cannot start the Assistant yet. Update Lanework.",
+    "retryable": false
+  }
+}

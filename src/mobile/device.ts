@@ -24,7 +24,8 @@ import {
  * - `sessions:read`: list, snapshot, subscribe, the needs counter.
  * - `sessions:write`: send, stop.
  * - `permissions:answer`: allow once, deny, question answers.
- * - `assistant:chat`: open the Assistant's conversation (it is also a session by id).
+ * - `assistant:chat`: open the Assistant's conversation (it is also a session by
+ *   id), and start it when it has none (`assistant.start`).
  * - `board:read`: the board view and a card's detail.
  */
 export const SCOPES = [

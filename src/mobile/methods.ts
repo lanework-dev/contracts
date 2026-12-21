@@ -12,7 +12,8 @@
 //   `unsupported_capability`.
 // - `proof` says the frame carries a `CommandProof` (see ticket.ts). Only the
 //   commands that change something or answer a prompt carry one
-//   (`sessions.send`, `sessions.stop`, `permission.answer`, `device.revoke`).
+//   (`sessions.send`, `sessions.stop`, `permission.answer`, `device.revoke`,
+//   `assistant.start`).
 //   Reads lean on the ticket, which already proved the device.
 //   NOTE: a proof is a Secure Enclave signature, and signing every read would
 //   ask for Face ID on every poll.
@@ -172,9 +173,36 @@ export interface AssistantOpenParams {
   project: string;
 }
 
-/** `gone` when the Assistant was never opened on the Mac: the phone cannot create it. */
+/**
+ * `gone` when the Assistant was never opened on the Mac. A desktop with the
+ * `assistant.start` capability lets the phone create it with that method.
+ */
 export interface AssistantOpenResult {
   conversation: string;
+}
+
+export interface AssistantStartParams {
+  clientId: string;
+  project: string;
+}
+
+/**
+ * `assistant.start`: the phone wakes the project's Assistant (0.11.0).
+ *
+ * The desktop names the project Assistant's conversation, creating it when
+ * the Assistant was never opened on the Mac: `created` says which. It is
+ * created empty: no message, no turn, nothing spent. The phone then sends
+ * with `sessions.send` as usual.
+ *
+ * NOTE: Idempotent per `clientId` like every command: a retry within 10
+ * minutes replays the first answer, the same `conversation` and the same
+ * `created`, so a dropped ack never makes a second conversation. `gone` only
+ * when the project does not exist or is not shared with the device, never
+ * because the Assistant was not opened yet (that is what this method fixes).
+ */
+export interface AssistantStartResult {
+  conversation: string;
+  created: boolean;
 }
 
 export interface BoardViewParams {
@@ -230,6 +258,10 @@ export interface MobileMethodTypes {
   "assistant.open": {
     params: AssistantOpenParams;
     result: AssistantOpenResult;
+  };
+  "assistant.start": {
+    params: AssistantStartParams;
+    result: AssistantStartResult;
   };
   "board.view": { params: BoardViewParams; result: BoardView };
   "board.card": { params: BoardCardParams; result: CardDetailView };
@@ -386,6 +418,15 @@ export const MOBILE_METHODS: {
     proof: false,
     params: obj({ clientId: clientIdShape, project: idShape }),
     result: obj({ conversation: idShape }),
+  },
+  // Creates the Assistant's conversation when there is none: a change, so
+  // signed, under the scope that already lets the phone chat with it.
+  "assistant.start": {
+    scope: "assistant:chat",
+    capability: "assistant.start",
+    proof: true,
+    params: obj({ clientId: clientIdShape, project: idShape }),
+    result: obj({ conversation: idShape, created: bool() }),
   },
   "board.view": {
     scope: "board:read",
