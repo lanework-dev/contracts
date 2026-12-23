@@ -39,4 +39,4 @@ Bump `version` in `package.json`, commit, then push a tag `v<version>`: the
 through npm Trusted Publishing (OIDC, no token). Nothing else publishes.
 
 MIT. See [LICENSE](LICENSE). The name and logo are covered by the
-repository's [TRADEMARKS.md](https://github.com/fuongz/lanework/blob/main/TRADEMARKS.md).
+repository's [TRADEMARKS.md](https://github.com/lanework-dev/lanework/blob/main/TRADEMARKS.md).

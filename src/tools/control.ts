@@ -18,7 +18,7 @@ import type { ToolContract, ToolParam } from "./schema";
  * - `conductor`: only a conductor's own conversation (sessions, memory).
  * - `lead`: only the lead of an orchestration run.
  * - `any`: any conversation the app started.
- * - `routine`: only a routine run (fuongz/lanework FE-172): the tools
+ * - `routine`: only a routine run (lanework-dev/lanework FE-172): the tools
  *   that set when its routine runs next.
  * - `assistant`: only the project Assistant (fuongz/lanework-public BE-21):
  *   the tools that stop, reset and edit the project's conductors.
