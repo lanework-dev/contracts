@@ -15,6 +15,7 @@ export * from "./checkpoints";
 export * from "./common";
 export * from "./endpoints";
 export * from "./mobile/index";
+export * from "./redact/index";
 export * from "./sync";
 export * from "./tools/control";
 export * from "./tools/index";
