@@ -59,7 +59,7 @@ const CHECKPOINT_FLOW =
   "(another host, a fresh clone, a sandbox), check out checkpoint.git.head " +
   "and `git fetch origin <wipRef> && git cherry-pick --no-commit FETCH_HEAD " +
   "&& git reset`. Re-run every check it claims passed, then continue from " +
-  "nextStep. ";
+  "nextStep. Read the whole card to resume, never a slice. ";
 ("continue from nextStep (or the summary). ");
 
 const STALE =
@@ -70,7 +70,8 @@ const STALE =
 const HAND_OFF =
   "Finished, verified work goes to the review-role lane via set_status; only " +
   "a human moves it to done. A card sent back carries changesRequested.reason " +
-  "in get_review: read it first. When set_status returns retro, propose at " +
+  "in get_review: read it first. When set_status lists unproven items, name " +
+  "them in your handoff. When it returns retro, propose at " +
   "most 3 lessons and ask before writing any. ";
 ("user before writing any. ");
 
@@ -211,9 +212,11 @@ export const ROLE_WORKER_INSTRUCTIONS =
   "yours to start: stop and say it needs review. A card sent back carries " +
   "changesRequested.reason: read it first. A checkpoint means resume: " +
   "re-run every check it claims passed, then continue from nextStep. " +
+  "Read the whole card to resume, never a slice. " +
   "Tick boxes with toggle_item only for what you verified yourself; a " +
   "verify tick sends evidence (the command and whether it passed). Call " +
   "checkpoint after each item you finish and before you stop. Verified " +
   "work goes to the review-role lane via set_status, never to done: only " +
-  "a human moves it there. When set_status returns retro, propose at most " +
-  "3 lessons and ask before writing any.";
+  "a human moves it there. When set_status lists unproven items, name them " +
+  "in your handoff. When it returns retro, propose at most 3 lessons and " +
+  "ask before writing any.";

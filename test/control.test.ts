@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CONTROL_TOOLS, controlToolsFor } from "../src";
+import { CONTROL_TOOLS, controlToolsFor, toolInputSchema } from "../src";
 
 const tool = (name: string) =>
   CONTROL_TOOLS.find((entry) => entry.name === name);
@@ -149,5 +149,33 @@ describe("a routine run's pace (FE-172)", () => {
     expect(
       names({ conductor: false, lead: false, routine: true }),
     ).not.toContain("sessions_start");
+  });
+});
+
+describe("memory_write's version (BE-62)", () => {
+  test("takes notesUpdatedAt, a required integer from 0", () => {
+    const write = tool("memory_write");
+    const param = write?.properties.notesUpdatedAt;
+    expect(param?.type).toBe("integer");
+    expect(param?.type === "integer" ? param.minimum : null).toBe(0);
+    expect(write?.required).toEqual(["notes", "notesUpdatedAt"]);
+  });
+
+  test("the descriptions say which version to pass, and to prefer memory_append", () => {
+    expect(tool("memory_read")?.description).toContain("notesUpdatedAt");
+    const text = tool("memory_write")?.description ?? "";
+    expect(text).toContain("notesUpdatedAt");
+    expect(text).toContain("prefer memory_append");
+  });
+
+  test("the schema tools/list advertises accepts and bounds it", () => {
+    const write = tool("memory_write");
+    const schema = toolInputSchema(write as never) as {
+      properties: Record<string, { type: string; minimum?: number }>;
+    };
+    expect(schema.properties.notesUpdatedAt).toMatchObject({
+      type: "integer",
+      minimum: 0,
+    });
   });
 });

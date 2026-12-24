@@ -495,7 +495,7 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
       action: "memory.read",
       role: "conductor",
       description:
-        "What you remember of this project across your conversations: your last 30 sessions with a summary each, the last 20 orchestration runs you led with each worker's outcome, and your notes. Read it before you plan.",
+        "What you remember of this project across your conversations: your last 30 sessions with a summary each, the last 20 orchestration runs you led with each worker's outcome, and your notes. Read it before you plan. notesUpdatedAt is the version memory_write needs.",
       readOnly: true,
       properties: {},
     },
@@ -519,15 +519,22 @@ export const CONTROL_TOOLS: readonly ControlToolContract[] =
       action: "memory.write",
       role: "conductor",
       description:
-        'Replace your notes for this project, at most 8000 characters: send everything worth keeping, the old notes are gone. "" clears them. Use it only for a full rewrite; memory_append adds one fact. Lanework keeps the ledger.',
+        'Replace your notes for this project, at most 8000 characters: send everything worth keeping, the old notes are gone. "" clears them. Call memory_read first and pass its notesUpdatedAt: a write without it, or after your notes changed, is refused (read again, merge, write again). Use it only for a full rewrite; prefer memory_append for one new fact. Lanework keeps the ledger.',
       readOnly: false,
       properties: {
         notes: {
           type: "string",
           description: `The whole notes, at most ${L.MEMORY_NOTES_MAX} characters`,
         },
+        // BE-62: required, so a stale or blind full rewrite is refused.
+        notesUpdatedAt: {
+          type: "integer",
+          minimum: 0,
+          description:
+            "The notesUpdatedAt memory_read gave you, 0 when you have no notes yet. Refused when your notes changed since: read again, merge, then write.",
+        },
       },
-      required: ["notes"],
+      required: ["notes", "notesUpdatedAt"],
     },
     {
       name: "models_list",

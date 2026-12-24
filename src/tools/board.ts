@@ -12,9 +12,13 @@ import type {
   BoardSummary,
   Card,
   CardDetail,
+  CardStale,
+  ChangesRequested,
   ChecklistItem,
+  ChecklistProgress,
   ColumnRole,
   Dispatch,
+  Priority,
   TagPolicy,
 } from "../boards";
 import type { Checkpoint, LatestCheckpoint } from "../checkpoints";
@@ -175,7 +179,7 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
     name: "list_reviews",
     title: "List cards",
     description:
-      "Cards on a board, in the order the board draws them. Filter by lane, category, tag or priority. Archived cards are excluded unless asked for. Each card's `stale` is `{ since, lastAgent }` for in-progress work no agent has touched for over 2 hours, else null.",
+      "Cards on a board, in the order the board draws them. By default one short row per card (id, taskId, title, columnKey, categoryKey, tags, priority, checklistProgress, stale, updatedAt): use it to find or pick a card, then get_review the one you need. Pass `include_body: true` only when you must read every card's body and checklist in one call (long). Pass `query` to search title, body and checklist (archived cards only with include_archived); each row then carries a short `match` snippet. Filter by lane, category, tag or priority. Archived cards are excluded unless asked for. Each card's `stale` is `{ since, lastAgent }` for in-progress work no agent has touched for over 2 hours, else null.",
     readOnly: true,
     properties: {
       board_id: BOARD_ID,
@@ -191,6 +195,16 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
         description:
           "Exact task id such as BE-07 — matched on the field, not the title",
       },
+      query: {
+        type: "string",
+        description:
+          "Text to find in a card's title, body or checklist; rows then carry `match`",
+      },
+      include_body: {
+        type: "boolean",
+        description:
+          "Return each card in full (body, checklist, streams) instead of a short row",
+      },
       include_archived: { type: "boolean" },
       limit: { type: "integer", minimum: 1, maximum: 200 },
     },
@@ -200,11 +214,21 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
     name: "get_review",
     title: "Get a card",
     description:
-      "One card with its checklist, tags, assignees, links and `streams`, plus the latest `checkpoint` another agent left on it (or null) and `dispatch` — the card's run plan, `{ waves, briefs }`, or null when it has no streams. With a dispatch you are the lead: run it wave by wave, handing each stream's sub-agent its brief verbatim. `item.stale` is `{ since, lastAgent }` when the card sits in progress with no agent activity for over 2 hours (or null): resume it from its checkpoint. `card` takes either the card's id or its task id (e.g. BE-07).",
+      "One card with its checklist, tags, assignees, links and `streams`, plus the latest `checkpoint` another agent left on it (or null) and `dispatch` — the card's run plan, `{ waves, briefs }`, or null when it has no streams. With a dispatch you are the lead: run it wave by wave, handing each stream's sub-agent its brief verbatim. `item.stale` is `{ since, lastAgent }` when the card sits in progress with no agent activity for over 2 hours (or null): resume it from its checkpoint. `card` takes either the card's id or its task id (e.g. BE-07). Without `sections` and `items` the answer is the whole card: do that when you start or resume a card, so no decision, verify item or checkpoint is missed. To re-read only a part (e.g. one box's text before ticking it), pass `sections` (any of body, decisions, verify, checkpoint, dispatch) and/or `items` (checklist keys, e.g. [\"D3\"]): the answer is then `card` (id, taskId, columnKey, revision) and just those parts.",
     readOnly: true,
     properties: {
       board_id: BOARD_ID,
       card: CARD,
+      sections: {
+        type: "string[]",
+        description:
+          "Only these parts of the card: body | decisions | verify | checkpoint | dispatch. Omit for the whole card",
+      },
+      items: {
+        type: "string[]",
+        description:
+          'Only these checklist items, by key, e.g. ["D3", "V2"]. Omit for the whole card',
+      },
     },
     required: ["board_id", "card"],
   },
@@ -301,7 +325,7 @@ export const BOARD_TOOLS: readonly ToolContract<BoardToolName>[] = [
     name: "set_status",
     title: "Set a card's lane",
     description:
-      "Move a card to another lane — the board's status columns. Use list_boards then list_reviews to see the lane keys this board has. Finished, verified work goes to the review lane, not done. Review and done refuse a card while a verify item you ticked lacks passing `evidence` (toggle_item). Moving into review may return `retro` signals: propose lessons and ask the user before writing any. Answers with the card in one line (plus `retro` if any), not the whole card: get_review has the rest.",
+      "Move a card to another lane — the board's status columns. Use list_boards then list_reviews to see the lane keys this board has. Finished, verified work goes to the review lane, not done. Review and done refuse a card while a verify item you ticked lacks passing `evidence` (toggle_item). Moving into review never blocks on unticked boxes, but the answer lists them as `unproven` (verify items still unticked, `{ key, text }`): name them in your handoff to the user. It may also return `retro` signals: propose lessons and ask the user before writing any. Answers with the card in one line (plus `unproven` and `retro` if any), not the whole card: get_review has the rest.",
     readOnly: false,
     properties: {
       board_id: BOARD_ID,
@@ -475,6 +499,93 @@ export interface ToolLane {
   role: ColumnRole | null;
 }
 
+/**
+ * What a `get_review` partial read carries of the card itself: enough to tell
+ * which card and which revision the parts were read at.
+ */
+export interface CardHead {
+  id: string;
+  taskId: string | null;
+  columnKey: string;
+  revision: number;
+}
+
+/** The parts `get_review`'s `sections` input may name. */
+export const GET_REVIEW_SECTIONS = [
+  "body",
+  "decisions",
+  "verify",
+  "checkpoint",
+  "dispatch",
+] as const;
+export type GetReviewSection = (typeof GET_REVIEW_SECTIONS)[number];
+
+/** `get_review` with neither `sections` nor `items`: the whole card. */
+export interface GetReviewFull {
+  /** The card; its run plan is `dispatch`, beside it. */
+  item: Omit<CardDetail, "dispatch">;
+  checkpoint: LatestCheckpoint | null;
+  dispatch: Dispatch | null;
+}
+
+/**
+ * `get_review` with `sections` and/or `items`: only what was asked for. A part
+ * not asked for is absent (not null: null means "asked, and there is none").
+ */
+export interface GetReviewPart {
+  card: CardHead;
+  body?: string;
+  /** The decisions section, in order. */
+  decisions?: ChecklistItem[];
+  /** The verify section, in order. */
+  verify?: ChecklistItem[];
+  checkpoint?: LatestCheckpoint | null;
+  dispatch?: Dispatch | null;
+  /** The checklist items named by `items`, in the order asked. */
+  items?: ChecklistItem[];
+  /** Keys named by `items` that are not on the card, so a typo is not silence. */
+  missing?: string[];
+}
+
+/** Longest `match` snippet a `list_reviews` row carries, in characters. */
+export const LIST_MATCH_MAX = 120;
+
+/**
+ * A card as `list_reviews` lists it by default: enough to find and pick one,
+ * nothing to read. `get_review` has the rest.
+ */
+export interface CardRow {
+  /**
+   * Only when `taskId` is null: a card with a task id is named by it (every
+   * card tool takes either), and leaving the uuid out keeps a row short.
+   */
+  id?: string;
+  taskId: string | null;
+  title: string;
+  columnKey: string;
+  categoryKey: string | null;
+  tags: string[];
+  priority: Priority | null;
+  checklistProgress: ChecklistProgress;
+  stale: CardStale | null;
+  updatedAt: string | null;
+  /** Always present; null for a live card, so an archived hit is not mistaken for one. */
+  archivedAt: string | null;
+  /** The outstanding send-back, as on the full card, or null. */
+  changesRequested: ChangesRequested | null;
+  /** With `query`: where it matched, at most {@link LIST_MATCH_MAX} characters. */
+  match?: string;
+}
+
+/** A full card as `list_reviews` lists it with `include_body: true`. */
+export type CardFull = Card & { match?: string };
+
+/** A verify item `set_status` found unticked when a card moved into review. */
+export interface UnprovenItem {
+  key: string;
+  text: string;
+}
+
 /** A card in one line, as `lifecycle_status` lists it. */
 export interface CardRef {
   id: string;
@@ -547,13 +658,17 @@ export interface BoardToolOutputs {
     tags: TagPolicy;
     labels: { tag: string; name: string; tone: string }[];
   };
-  list_reviews: { items: Card[]; head: number; columns: ToolLane[] };
-  get_review: {
-    /** The card; its run plan is `dispatch`, beside it. */
-    item: Omit<CardDetail, "dispatch">;
-    checkpoint: LatestCheckpoint | null;
-    dispatch: Dispatch | null;
+  /**
+   * Short rows by default; full cards with `include_body: true`.
+   *
+   * ⚠️ Before 0.13.0 this was always full cards.
+   */
+  list_reviews: {
+    items: CardRow[] | CardFull[];
+    head: number;
+    columns: ToolLane[];
   };
+  get_review: GetReviewFull | GetReviewPart;
   create_review: { card: CardAck };
   update_review: { card: CardAck };
   /**
@@ -578,6 +693,12 @@ export interface BoardToolOutputs {
   };
   set_status: {
     card: CardAck;
+    /**
+     * Only on a move into a review lane: the verify items still unticked
+     * (decisions are not listed). Absent when all are ticked. The move is
+     * never blocked by it.
+     */
+    unproven?: UnprovenItem[];
     /** Only on a move into a review lane, and only with signals. */
     retro?: { signals: RetroSignal[]; ask: string };
   };

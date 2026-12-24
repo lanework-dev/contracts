@@ -14,6 +14,8 @@ export type Shape =
   | { kind: "string" | "number" | "boolean" | "any" }
   | { kind: "nullable" | "optional" | "list" | "record"; inner: Shape }
   | { kind: "object"; fields: Record<string, Shape> }
+  /** Any one of the shapes: a tool whose answer has two forms (0.13.0). */
+  | { kind: "anyOf"; options: readonly Shape[] }
   | { kind: "enum"; values: readonly unknown[] };
 
 const str: Shape = { kind: "string" };
@@ -28,6 +30,7 @@ const obj = (fields: Record<string, Shape>): Shape => ({
   kind: "object",
   fields,
 });
+const anyOf = (...options: Shape[]): Shape => ({ kind: "anyOf", options });
 const oneOf = (...values: unknown[]): Shape => ({ kind: "enum", values });
 
 const PRIORITY = nullable(oneOf("low", "medium", "high"));
@@ -95,7 +98,23 @@ const CARD_FIELDS: Record<string, Shape> = {
   stale: optional(nullable(any)),
   changesRequested: optional(nullable(any)),
 };
-const CARD = obj(CARD_FIELDS);
+/** A card as `list_reviews` lists it by default (0.13.0). */
+const CARD_ROW = obj({
+  id: optional(str),
+  taskId: nullable(str),
+  title: str,
+  columnKey: str,
+  categoryKey: nullable(str),
+  tags: list(str),
+  priority: PRIORITY,
+  checklistProgress: obj({ done: num, total: num }),
+  stale: nullable(any),
+  updatedAt: nullable(str),
+  archivedAt: nullable(str),
+  changesRequested: nullable(any),
+  match: optional(str),
+});
+const CARD_WITH_MATCH = obj({ ...CARD_FIELDS, match: optional(str) });
 const DETAIL_FIELDS: Record<string, Shape> = {
   ...CARD_FIELDS,
   checklist: list(CHECKLIST_ITEM),
@@ -132,6 +151,10 @@ const CHECKPOINT_FIELDS: Record<string, Shape> = {
     }),
   ),
 };
+const LATEST_CHECKPOINT = obj({
+  ...CHECKPOINT_FIELDS,
+  nextStepFrom: nullable(obj({ id: str, agent: str, createdAt: str })),
+});
 const CARD_REF_FIELDS: Record<string, Shape> = {
   id: str,
   taskId: nullable(str),
@@ -168,21 +191,40 @@ export const BOARD_TOOL_OUTPUT_SHAPES: Record<BoardToolName, Shape> = {
     tags: obj({ max: num, allowed: list(str) }),
     labels: list(obj({ tag: str, name: str, tone: str })),
   }),
-  list_reviews: obj({
-    items: list(CARD),
-    head: num,
-    columns: list(obj({ key: str, name: str, role: COLUMN_ROLE })),
-  }),
-  get_review: obj({
-    item: CARD_DETAIL_NO_DISPATCH,
-    checkpoint: nullable(
-      obj({
-        ...CHECKPOINT_FIELDS,
-        nextStepFrom: nullable(obj({ id: str, agent: str, createdAt: str })),
+  list_reviews: anyOf(
+    obj({
+      items: list(CARD_ROW),
+      head: num,
+      columns: list(obj({ key: str, name: str, role: COLUMN_ROLE })),
+    }),
+    obj({
+      items: list(CARD_WITH_MATCH),
+      head: num,
+      columns: list(obj({ key: str, name: str, role: COLUMN_ROLE })),
+    }),
+  ),
+  get_review: anyOf(
+    obj({
+      item: CARD_DETAIL_NO_DISPATCH,
+      checkpoint: nullable(LATEST_CHECKPOINT),
+      dispatch: nullable(DISPATCH),
+    }),
+    obj({
+      card: obj({
+        id: str,
+        taskId: nullable(str),
+        columnKey: str,
+        revision: num,
       }),
-    ),
-    dispatch: nullable(DISPATCH),
-  }),
+      body: optional(str),
+      decisions: optional(list(CHECKLIST_ITEM)),
+      verify: optional(list(CHECKLIST_ITEM)),
+      checkpoint: optional(nullable(LATEST_CHECKPOINT)),
+      dispatch: optional(nullable(DISPATCH)),
+      items: optional(list(CHECKLIST_ITEM)),
+      missing: optional(list(str)),
+    }),
+  ),
   create_review: obj({ card: CARD_ACK }),
   update_review: obj({ card: CARD_ACK }),
   toggle_item: obj({
@@ -199,6 +241,7 @@ export const BOARD_TOOL_OUTPUT_SHAPES: Record<BoardToolName, Shape> = {
   }),
   set_status: obj({
     card: CARD_ACK,
+    unproven: optional(list(obj({ key: str, text: str }))),
     retro: optional(obj({ signals: list(any), ask: str })),
   }),
   delete_review: obj({ archived: str, seq: nullable(num) }),
@@ -255,6 +298,19 @@ export function boardToolOutputProblems(
           for (const [k, entry] of Object.entries(v))
             check(shape.inner, entry, `${path}.${k}`);
         return;
+      case "anyOf": {
+        // The option with the fewest problems is the one it was meant to be.
+        let best: string[] | null = null;
+        for (const option of shape.options) {
+          const before = out.length;
+          check(option, v, path);
+          const found = out.splice(before);
+          if (found.length === 0) return;
+          if (!best || found.length < best.length) best = found;
+        }
+        out.push(...(best ?? [`${path}: matches no shape`]));
+        return;
+      }
       case "object": {
         if (typeof v !== "object" || v === null || Array.isArray(v)) {
           out.push(`${path}: expected an object`);
