@@ -49,6 +49,9 @@ export const PROTOCOL_VERSION = 1;
  * - `assistant.clear`, `assistant.wrapup`: clear the Assistant's conversation,
  *   or wrap it up into a new one from a handoff (0.12.0). A desktop without
  *   them leaves both to the Mac; the phone hides the two actions.
+ * - `sessions.send_state`: how a held prompt ended (0.15.0): `sendId` in the
+ *   answer of `sessions.send`, and the `send_state` event. Both sides must
+ *   name it. Without it `sessions.send` answers `engine` and `held` only.
  * - `board.read`: the board, read only.
  * - `device.revoke`: the device unpairs itself (0.10.0). A desktop without it
  *   leaves the row to the Mac's Settings.
@@ -66,6 +69,7 @@ export const CAPABILITIES = [
   "assistant.start",
   "assistant.clear",
   "assistant.wrapup",
+  "sessions.send_state",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];

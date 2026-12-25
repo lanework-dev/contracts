@@ -49,6 +49,47 @@ export type AssistantWrappedEvent =
     }
   | { clientId: string; error: ErrorBody };
 
+/**
+ * How a held prompt ended.
+ *
+ * - `sent`: allowed on the Mac and handed to the session.
+ * - `denied`: refused on the Mac. The agent never got it.
+ * - `expired`: nobody answered on the Mac in time. The agent never got it.
+ * - `failed`: it could not be sent: the session refused it after Allow, or
+ *   the Mac dropped it (the gateway was turned off).
+ */
+export const SEND_STATES = ["sent", "denied", "expired", "failed"] as const;
+
+export type SendState = (typeof SEND_STATES)[number];
+
+/**
+ * A prompt that `sessions.send` answered with `held: true` ended (0.15.0).
+ * `sendId` is the one in that answer. On `denied`, `expired` and `failed` the
+ * phone puts the text back in its draft with the reason. The text is never in
+ * the event: the phone already has it.
+ *
+ * Replay: the desktop keeps how each device's held prompts ended for 24 hours,
+ * in memory. After every `hello` that names `sessions.send_state`, it sends
+ * that device those events again, oldest first, right after the answer.
+ *
+ * NOTE: So the same event can come more than once. A state is final: the phone
+ * applies the first one for a `sendId` and ignores the rest.
+ *
+ * NOTE: An event may name a `sendId` the phone does not know, when the answer
+ * of `sessions.send` was lost. The phone keeps it until its retry (same
+ * `clientId`) answers with that `sendId`.
+ *
+ * NOTE: The memory ends with the app run. A prompt still open on the phone
+ * when `epoch` changes, or after 24 hours, gets no event: the phone says it
+ * does not know whether it was sent, never that it was.
+ */
+export interface SendStateEvent {
+  sendId: string;
+  project: string;
+  conversation: string;
+  state: SendState;
+}
+
 export const CLOSING_REASONS = [
   "shutdown",
   "restart",
@@ -123,6 +164,13 @@ export const assistantWrappedEventShape: Shape<AssistantWrappedEvent> = alt(
   obj({ clientId: clientIdShape, error: errorBodyShape }),
 );
 
+export const sendStateEventShape: Shape<SendStateEvent> = obj({
+  sendId: idShape,
+  project: idShape,
+  conversation: idShape,
+  state: oneOf(SEND_STATES),
+});
+
 export const closingEventShape: Shape<ClosingEvent> = obj({
   reason: oneOf(CLOSING_REASONS),
 });
@@ -133,6 +181,7 @@ export const isNeedsEvent = guard(needsEventShape);
 export const isEndpointChangedEvent = guard(endpointChangedEventShape);
 export const isClosingEvent = guard(closingEventShape);
 export const isAssistantWrappedEvent = guard(assistantWrappedEventShape);
+export const isSendStateEvent = guard(sendStateEventShape);
 
 /** Each event's data, by the name in `EventFrame.event`. */
 export interface MobileEventData {
@@ -143,6 +192,7 @@ export interface MobileEventData {
   endpoint_changed: EndpointChangedEvent;
   closing: ClosingEvent;
   assistant_wrapped: AssistantWrappedEvent;
+  send_state: SendStateEvent;
 }
 
 export type MobileEventName = keyof MobileEventData;
@@ -184,5 +234,10 @@ export const MOBILE_EVENTS: {
     capability: "assistant.wrapup",
     subscribed: false,
     data: assistantWrappedEventShape,
+  },
+  send_state: {
+    capability: "sessions.send_state",
+    subscribed: false,
+    data: sendStateEventShape,
   },
 };

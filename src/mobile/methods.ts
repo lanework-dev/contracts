@@ -152,11 +152,21 @@ export interface SessionsSendParams {
 /**
  * `held` is true when the device's "sending requires approval on the Mac"
  * switch holds the prompt: it is not sent yet. The phone shows "waiting for
- * approval on the Mac" and learns the outcome from the transcript.
+ * approval on the Mac" until a `send_state` event with the same `sendId` says
+ * how it ended (see `SendStateEvent` in events.ts).
+ *
+ * `sendId` names the held prompt (0.15.0). It is there only when `held` is
+ * true and the phone named the `sessions.send_state` capability. Without it
+ * no event follows, and the phone can only watch the transcript.
+ *
+ * NOTE: A retry with the same `clientId` replays this first answer, the same
+ * `sendId` included, even after the prompt ended. To send the text again after
+ * `denied`, `expired` or `failed`, the phone makes a new `clientId`.
  */
 export interface SessionsSendResult {
   engine: EngineStateView;
   held: boolean;
+  sendId?: string;
 }
 
 export interface SessionsStopParams {
@@ -458,7 +468,11 @@ export const MOBILE_METHODS: {
       // 64 KiB request cap with room for the rest of the frame.
       text: str(16_000, { min: 1 }),
     }),
-    result: obj({ engine: engineStateViewShape, held: bool() }),
+    result: obj({
+      engine: engineStateViewShape,
+      held: bool(),
+      sendId: opt(idShape),
+    }),
   },
   "sessions.stop": {
     scope: "sessions:write",

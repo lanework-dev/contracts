@@ -14,6 +14,7 @@ import {
   needsEventShape,
   permissionDoneEventShape,
   permissionEventShape,
+  sendStateEventShape,
 } from "./events";
 import { MOBILE_METHODS, type MobileMethodName } from "./methods";
 import { assistantMessageShape, needsItemShape } from "./needs";
@@ -102,6 +103,7 @@ const named: Record<string, Shape<any>> = {
   EndpointChangedEvent: endpointChangedEventShape,
   ClosingEvent: closingEventShape,
   AssistantWrappedEvent: assistantWrappedEventShape,
+  SendStateEvent: sendStateEventShape,
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: as above

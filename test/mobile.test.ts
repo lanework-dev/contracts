@@ -28,6 +28,7 @@ import {
   parsePairingUrl,
   SAS_LAYOUT,
   SCOPES,
+  SEND_STATES,
   sasFromDigest,
 } from "../src";
 
@@ -327,6 +328,42 @@ describe("methods", () => {
         ?.length,
     ).toBeGreaterThan(0);
     expect(event({ error })?.length).toBeGreaterThan(0);
+  });
+
+  test("sessions.send: sendId is optional, so the older answer still fits", () => {
+    const engine = { state: "running", queued: 0, paused: false };
+    const result = (value: unknown) =>
+      mobileProblems("SessionsSendResult", value);
+    expect(result({ engine, held: false })).toEqual([]);
+    expect(result({ engine, held: true })).toEqual([]);
+    expect(result({ engine, held: true, sendId: "s1" })).toEqual([]);
+    expect(result({ engine, held: true, sendId: "" })?.length).toBeGreaterThan(
+      0,
+    );
+    // The method keeps its capability: an older desktop still takes a send.
+    expect(MOBILE_METHODS["sessions.send"].capability).toBe("sessions.send");
+  });
+
+  test("send_state: four states, its own capability, never the text", () => {
+    const spec = MOBILE_EVENTS.send_state;
+    expect(spec.capability).toBe("sessions.send_state");
+    expect(spec.subscribed).toBe(false);
+    expect([...SEND_STATES]).toEqual(["sent", "denied", "expired", "failed"]);
+    const base = { sendId: "s1", project: "p", conversation: "c" };
+    const event = (value: unknown) => mobileProblems("SendStateEvent", value);
+    for (const state of SEND_STATES)
+      expect(event({ ...base, state })).toEqual([]);
+    expect(event({ ...base, state: "held" })?.length).toBeGreaterThan(0);
+    expect(
+      event({ ...base, state: "denied", text: "Go on." })?.length,
+    ).toBeGreaterThan(0);
+    expect(
+      event({ project: "p", conversation: "c", state: "sent" })?.length,
+    ).toBeGreaterThan(0);
+    // An older peer is told apart by the capability.
+    expect(
+      hasCapability(["core", "sessions.send"], "sessions.send_state"),
+    ).toBe(false);
   });
 
   test("busy is an error code a body may carry", () => {

@@ -1,0 +1,14 @@
+{
+  "type": "response",
+  "id": "req-13",
+  "ok": true,
+  "result": {
+    "engine": {
+      "state": "idle",
+      "queued": 0,
+      "paused": false
+    },
+    "held": true,
+    "sendId": "Zk3vQ8sT1nYb6LwPc0RxUg"
+  }
+}

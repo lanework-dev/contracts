@@ -56,6 +56,23 @@ read the same bytes. `PairingLink.url.txt` is the exact QR URL of
 - **Idempotency.** Every command's `params` holds `clientId`, a UUID made once
   per command. The desktop remembers the answer 10 minutes per device and
   replays it on a retry. A reply to the same `clientId` is the same reply.
+- **Held prompts** (0.15.0, capability `sessions.send_state`). When the Mac
+  must approve a prompt, `sessions.send` answers `held: true` and a `sendId`.
+  When it ends, the event `send_state` (`sendId`, `project`, `conversation`,
+  `state`) goes to the device that sent it, on no subscription (no `sub`, no
+  `seq`).
+  - `state` is `sent`, `denied`, `expired` or `failed`, and is final. On
+    `denied`, `expired` and `failed` the phone puts the text back in its draft
+    with the reason. The event never carries the text.
+  - **Replay.** The desktop keeps the ended prompts of each device for 24 hours
+    in memory and sends their events again after every `hello` that names the
+    capability. The phone matches by `sendId` and ignores repeats.
+  - A prompt still open on the phone after a new `epoch` or 24 hours is
+    unknown: the phone says so and never shows it as sent.
+  - Sending the text again needs a new `clientId`: the old one replays the
+    first answer.
+  - The desktop adds `sendId` and sends the event only to a phone that named
+    the capability. Otherwise both sides work as before 0.15.0.
 - **Starting the Assistant.** `assistant.open` only names the Assistant's
   conversation and answers `gone` when it was never opened on the Mac.
   `assistant.start` (capability `assistant.start`, scope `assistant:chat`,
