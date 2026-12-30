@@ -13,7 +13,7 @@
 import type { BoardToolName } from "./board";
 
 const INTRO =
-  "lanework is a Kanban board for AI-driven development. A card is a " +
+  "lanework is a task board your coding agents work from. A card is a " +
   "review checklist: decisions to approve, then verify steps to prove. ";
 
 /** Finding the board, as far as a session with only `list_boards` can. */
@@ -30,7 +30,6 @@ const NO_BOARD =
   "link_repo their pick, or create_board only if they asked. Linking a board " +
   "that has another repo MOVES the link. Several, or no remote: ask. Never " +
   "pick a board by its name. ";
-("git remote: ask the user. Never pick a board by its name. ");
 
 /** Creating a card: what every create_review must carry. */
 const NEW_CARD =
@@ -41,7 +40,6 @@ const NEW_CARD =
   "out of scope, files touched. Checklist: decisions the user approves, " +
   "verify steps that prove the work; a pick-ONE choice is boxes sharing a " +
   "`group`, the recommendation marked. ";
-("here. ");
 
 /** The gate between a card's plan and its implementation. */
 const REVIEW_GATE =
@@ -50,7 +48,6 @@ const REVIEW_GATE =
   "user gave need no card. toggle_item ticks boxes and notes (a verify tick " +
   "sends evidence: the command and whether it passed), update_review edits " +
   "metadata, set_status moves lanes. ";
-("sends evidence (the command and whether it passed). ");
 
 const CHECKPOINT_FLOW =
   "While working a card, call checkpoint after each item you finish and " +
@@ -60,12 +57,10 @@ const CHECKPOINT_FLOW =
   "and `git fetch origin <wipRef> && git cherry-pick --no-commit FETCH_HEAD " +
   "&& git reset`. Re-run every check it claims passed, then continue from " +
   "nextStep. Read the whole card to resume, never a slice. ";
-("continue from nextStep (or the summary). ");
 
 const STALE =
   "A card with `stale` set was left mid-task: resume it from its checkpoint " +
   "rather than opening a duplicate. ";
-("its checkpoint. ");
 
 const HAND_OFF =
   "Finished, verified work goes to the review-role lane via set_status; only " +
@@ -73,7 +68,6 @@ const HAND_OFF =
   "in get_review: read it first. When set_status lists unproven items, name " +
   "them in your handoff. When it returns retro, propose at " +
   "most 3 lessons and ask before writing any. ";
-("user before writing any. ");
 
 /** Leading a card's streams (BE-19); also the `work` prompt's text. */
 export const STREAMS_FLOW =
@@ -90,14 +84,6 @@ export const STREAMS_FLOW =
   "verify items. On resume, re-dispatch only the streams whose verify items " +
   "are not all ticked. A card without streams (dispatch: null) works as " +
   "before: one agent, end to end.";
-
-/** Splitting a new card into streams, when writing it. */
-const WRITE_STREAMS =
-  "Split a card into streams only when it touches two or more independent " +
-  "write areas: each has a key (W0…), goal, role, exact `owns` paths no " +
-  "other stream in its wave owns, and a verify item tagged with its key; " +
-  "shared types go in a W0 the others depend on; at most 4 per wave. ";
-("on, at most 4 streams per wave. ");
 
 /** Reviewing a card with the user (BE-14); also the `review` prompt's text. */
 export const REVIEW_FLOW =
@@ -162,7 +148,6 @@ export const BOARD_INSTRUCTIONS =
   CHECKPOINT_FLOW +
   STALE +
   HAND_OFF +
-  WRITE_STREAMS +
   RUN_STREAMS +
   ASK_RULE +
   REVIEW_SHORT;
@@ -206,7 +191,7 @@ export const ROLE_WORKER_TOOLS = [
  * worker session. Measure it again after any edit.
  */
 export const ROLE_WORKER_INSTRUCTIONS =
-  "lanework is a Kanban board; you are working one card on it, with the " +
+  "lanework is a task board; you are working one card on it, with the " +
   "board_id and card you were given when this session started. Call " +
   "get_review first. A card still in todo with decisions unticked is not " +
   "yours to start: stop and say it needs review. A card sent back carries " +
